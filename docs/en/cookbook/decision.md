@@ -16,6 +16,8 @@ The `state` is the material to judge. Each named question defines its type and i
 
 This is the complete request recorded with the customer-routing example. The message was **written for the demonstration**. The six queue definitions are kept intact so that the output can be interpreted against the original answer space.
 
+<div class="metis-wrap-code" markdown="1">
+
 ```json
 {
   "model": "banking77_support",
@@ -40,6 +42,8 @@ This is the complete request recorded with the customer-routing example. The mes
   }
 }
 ```
+
+</div>
 
 The IDs `queue` and `urgent` let the caller match each answer to its question. Keep the option IDs and their meanings consistent with the data used to train the model.
 

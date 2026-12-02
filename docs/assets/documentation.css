@@ -73,10 +73,12 @@ body:has(.home-hero) .md-header__title--active .md-header__topic + .md-header__t
   pointer-events: none;
 }
 
-/* JSON 示例块允许在词边界自然换行，不裁切右边缘且保持复制内容原样 / Soft-wrap long JSON values */
-.md-typeset .language-json pre > code {
+/* 长 JSON 示例块允许在词边界自然换行，不裁切右边缘且保持复制内容原样 / Soft-wrap long JSON values */
+.md-typeset .metis-wrap-code pre,
+.md-typeset .metis-wrap-code pre > code {
   white-space: pre-wrap;
   overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* 移动端本页目录纳入文档流顶部，绝不悬浮遮挡正文或代码块 / In-flow mobile TOC strip */
