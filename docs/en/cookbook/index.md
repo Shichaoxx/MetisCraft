@@ -41,9 +41,9 @@ Replace the labels and pretrained base, then produce an artifact you can load, e
 
 The [Tev1 4B reproduction](../reproductions/tev1.md) documents both evaluation sets, compares results with the authors’ numbers and describes differences in training and calibration. The [training recipe](../../../recipes/tev1/README_en.md) gives the steps for a new run.
 
-<div class="cookbook-guide" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="Metis in her academy outfit, holding a star-chart book" data-metis-dark-alt="Metis in her night outfit, holding a star-chart book" markdown="1">
+<div class="cookbook-guide" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="Metis in a flower-trimmed beret, reading a star atlas" data-metis-dark-alt="Metis in a star-embroidered dress, looking up from her atlas" markdown="1">
 
-<figure class="cookbook-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="View Metis's illustration in a new tab"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="Metis in her academy outfit, holding a star-chart book" width="160" height="160"></a></figure>
+<figure class="cookbook-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="View Metis's illustration in a new tab"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="Metis in a flower-trimmed beret, reading a star atlas" width="160" height="160"></a></figure>
 
 <div class="cookbook-guide-copy" markdown="1">
 
