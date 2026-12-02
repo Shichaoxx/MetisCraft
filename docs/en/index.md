@@ -6,6 +6,8 @@ hide:
 <div class="home-hero" markdown="1">
 <div class="home-intro" id="a-toolkit-for-jevlike-models" markdown="1">
 
+<p class="home-eyebrow">Decision model research &amp; toolkit</p>
+
 # *Metis*
 
 A customer reports a stolen card. Which team should take the case, and does it need urgent attention? Follow the model’s decision, look up the tools or run the experiment yourself.
@@ -90,10 +92,9 @@ Use yes/no, choice, ordered score and multiple labels through Python or batch pr
 
 [Recipes and results](limitations.md) · [Data format](data.md) · [Train and calibrate](training.md) · [Predict and serve](serving.md)
 
-<picture>
-  <source media="(max-width: 600px)" srcset="../visuals/figures/pipeline-mobile.svg">
-  <img src="../visuals/figures/pipeline.svg" alt="Data, train, calibrate, evaluate, serve">
-</picture>
+![One Recipe: Sealed Inputs, Hash-Bound Artifacts and Guarded Serving](../visuals/figures/atlas-system-lifecycle.en.svg)
+
+[Light SVG](../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../visuals/figures/atlas-system-lifecycle.en.dark.svg) · More system &amp; evidence plates: [Worked support decision](cookbook/decision.md) · [Tev1-4B reproduction audit](reproductions/tev1.md#results-against-the-original)
 
 ## JevLike model research { #understand-the-computation }
 

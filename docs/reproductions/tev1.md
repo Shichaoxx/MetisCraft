@@ -63,6 +63,10 @@ p_{b,k}=\frac{\exp(S_{b,k}/\tau_b)}{\sum_{j=0}^{K_b-1}\exp(S_{b,j}/\tau_b)}.
 
 ## 结果与原版对照
 
+![Tev1-4B 复现审计：8 源数据校验、54 题分歧拆解与校准反例](../visuals/figures/atlas-tev1-evidence.zh.svg)
+
+[浅色 SVG](../visuals/figures/atlas-tev1-evidence.zh.svg) · [深色 SVG](../visuals/figures/atlas-tev1-evidence.zh.dark.svg)
+
 | 题集 | MetisCraft 2B | MetisCraft 4B | 原版 Tev1 4B | 4B 差距 |
 |---|---:|---:|---:|---:|
 | 主集，1,000 题 | 864/1,000 · 86.4% | **873/1,000 · 87.3%** | 880/1,000 · 88.0% | −0.70 个百分点 |

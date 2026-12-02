@@ -4,6 +4,10 @@ A customer reports a stolen card and two unfamiliar payments. The message was wr
 
 You can compare the request and response below without installing MetisCraft. Section 3 reports accuracy on a separate set of 3,080 held-out messages. It measures how often the model’s answers match labels derived from Banking77 intents using a fixed mapping.
 
+![From One Support Message to Dual Typed Decisions and Baseline Audit](../../visuals/figures/atlas-support-decision.en.svg)
+
+[Light SVG](../../visuals/figures/atlas-support-decision.en.svg) · [Dark SVG](../../visuals/figures/atlas-support-decision.en.dark.svg)
+
 ## 1. Define the question and its answers
 
 Download the complete [request JSON](../../examples/support-request.json) and [recorded response JSON](../../examples/support-response.json).

@@ -4,6 +4,10 @@
 
 你可以直接对照下方的请求和响应，无需安装软件。第 3 节在 3,080 条留出消息上评测模型。这里的准确率指预测与参考答案一致的比例，两项任务的参考答案都由 Banking77 意图标签按固定规则生成。
 
+![一条客服消息如何穿过双任务打分、温度校准与基线审计](../../visuals/figures/atlas-support-decision.zh.svg)
+
+[浅色 SVG](../../visuals/figures/atlas-support-decision.zh.svg) · [深色 SVG](../../visuals/figures/atlas-support-decision.zh.dark.svg)
+
 ## 1. 定义问题和答案空间
 
 可下载完整的[请求 JSON](../../examples/support-request.json)和[真实响应 JSON](../../examples/support-response.json)。

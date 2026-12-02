@@ -2,6 +2,10 @@
 
 A MetisCraft recipe brings together data preparation, training, calibration and evaluation for a decision model. If you already have a run directory, go directly to prediction and serving below.
 
+![One Recipe: Sealed Inputs, Hash-Bound Artifacts and Guarded Serving](../../visuals/figures/atlas-system-lifecycle.en.svg)
+
+[Light SVG](../../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../../visuals/figures/atlas-system-lifecycle.en.dark.svg)
+
 ## Installation and first run
 
 Follow the [installation guide](../installation.md) to install the package. The Cookbook’s [first model tutorial](../cookbook/first-model.md) walks through a CPU run from preparing example data to loading the trained artifact.

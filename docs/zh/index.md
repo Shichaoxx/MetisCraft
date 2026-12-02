@@ -6,6 +6,8 @@ hide:
 <div class="home-hero" markdown="1">
 <div class="home-intro" id="jevlike-模型工具包" markdown="1">
 
+<p class="home-eyebrow">决策模型研究与工具包</p>
+
 # *Metis*
 
 同一条客服消息，模型要判断该交给哪个团队，也要判断是否需要紧急处理。从这条消息出发，可以读模型原理、查工具用法，也可以亲手跑一次实验。
@@ -24,6 +26,7 @@ hide:
 ## 从一条真实响应开始
 
 <blockquote lang="en">My card was stolen this morning and there are two payments on it that I did not make.</blockquote>
+<p class="specimen-gloss">今早我的银行卡被盗，账单上多了两笔不是我本人消费的扣款。</p>
 
 <svg class="choice-readout" viewBox="0 0 335 156" role="img" aria-label="模型从六个客服队列中选出了安全团队 security。"><use href="../visuals/figures/choice-readout.svg#readout"></use></svg>
 
@@ -90,10 +93,9 @@ Python 和批量预测支持是非、选择、等级和多标签判断。HTTP `/
 
 [配方与真实结果](limitations.md) · [数据格式](data.md) · [训练与校准](training.md) · [预测与服务](serving.md)
 
-<picture>
-  <source media="(max-width: 600px)" srcset="../visuals/figures/pipeline-mobile-zh.svg">
-  <img src="../visuals/figures/pipeline-zh.svg" alt="数据、训练、校准、评测与服务">
-</picture>
+![一份配方：从封存输入到哈希绑定产物与受控服务](../visuals/figures/atlas-system-lifecycle.zh.svg)
+
+[浅色 SVG](../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../visuals/figures/atlas-system-lifecycle.zh.dark.svg) · 更多非张量图谱：[客服分流案例与基线审计](cookbook/decision.md) · [Tev1-4B 复现实证审计](../reproductions/tev1.md#结果与原版对照)
 
 ## JevLike 的模型原理 { #理解计算机制 }
 

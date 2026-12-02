@@ -63,6 +63,10 @@ See the existing diagrams and derivations in [answer-token tensor analysis](../t
 
 ## Results against the original
 
+![Tev1-4B Reproduction Audit: 8-Source Data, 54 Disagreements and Caveats](../../visuals/figures/atlas-tev1-evidence.en.svg)
+
+[Light SVG](../../visuals/figures/atlas-tev1-evidence.en.svg) · [Dark SVG](../../visuals/figures/atlas-tev1-evidence.en.dark.svg)
+
 | Set | MetisCraft 2B | MetisCraft 4B | Original Tev1 4B | 4B difference |
 |---|---:|---:|---:|---:|
 | Main, 1,000 questions | 864/1,000 · 86.4% | **873/1,000 · 87.3%** | 880/1,000 · 88.0% | −0.70 pp |
