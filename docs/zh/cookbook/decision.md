@@ -4,6 +4,10 @@
 
 你可以直接对照下方的请求和响应，无需安装软件。第 3 节在 3,080 条留出消息上评测模型。这里的准确率指预测与参考答案一致的比例，两项任务的参考答案都由 Banking77 意图标签按固定规则生成。
 
+![一条客服消息如何穿过双任务打分、温度校准与基线审计](../../visuals/figures/atlas-support-decision.zh.svg)
+
+[浅色 SVG](../../visuals/figures/atlas-support-decision.zh.svg) · [深色 SVG](../../visuals/figures/atlas-support-decision.zh.dark.svg)
+
 ## 1. 定义问题和答案空间
 
 可下载完整的[请求 JSON](../../examples/support-request.json)和[真实响应 JSON](../../examples/support-response.json)。
@@ -11,6 +15,8 @@
 `state` 是需要判断的材料。每道具名问题包含类型与说明；选择题 `choice` 为每个答案提供 ID 和描述，是非题 `noul` 则询问回答“是”的概率。
 
 下面是客服分流示例记录的完整请求。消息是**为演示人工构造的**；六个客服组的定义完整保留，便于对照原始答案空间理解响应。
+
+<div class="metis-wrap-code" markdown="1">
 
 ```json
 {
@@ -36,6 +42,8 @@
   }
 }
 ```
+
+</div>
 
 `queue` 和 `urgent` 用于把响应对应到各自问题。选项 ID 及其含义应与模型训练时的数据保持一致。
 
@@ -82,9 +90,9 @@
 
 高概率描述的是这一次预测，本身不能证明系统可靠。应用可以据此分流或安排复核，但实际的升级处理规则仍需在应用会遇到的数据上评测。
 
-<aside class="metis-reading-note" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="穿着学院装、抱着星图书的小墨" data-metis-dark-alt="穿着夜间衣装、抱着星图书的小墨" aria-label="小墨阅读提示" markdown="1">
+<aside class="metis-reading-note" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="小墨戴花羽贝雷帽，低头读星图书" data-metis-dark-alt="小墨穿星月礼装，从星图书上抬头仰望" aria-label="小墨阅读提示" markdown="1">
 
-<figure class="metis-reading-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="在新标签页查看小墨插图"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="穿着学院装、抱着星图书的小墨" width="120" height="120"></a></figure>
+<figure class="metis-reading-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="在新标签页查看小墨插图"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="小墨戴花羽贝雷帽，低头读星图书" width="120" height="120"></a></figure>
 
 <div class="metis-reading-copy" markdown="1">
 

@@ -1,3 +1,24 @@
+Metis reading guide · 墨夜星辉 / Starlit Reverie
+2026-11-25 · local candidate for review
+Identity: A / Parchment Librarian, v1.1 character handoff.
+Production: built-in image generation, transparent_background=true.
+Inputs in prompt order: metis-guide-chibi.png, A-night-concept.png.
+Output: separate 1254 × 1254 RGBA illustration, with a 480 px transparent WebP for the page.
+Public release and reuse terms await the owner's review.
+
+Generation prompt:
+An identity-preserving companion illustration to image 1 for the same scientific handbook. Image 1 is the canonical approved visual identity anchor for this pair: match Metis's TEA-BROWN long wavy hair, bangs, amber-gold eyes, chibi facial proportions, skin tone, quiet expression, mature bookish charm and polished delicate Japanese ink/cel shading exactly. Image 2 guides the night outfit materials only, do not copy that pose or crop its pixels. Draw one independent complete night version from scratch. A 2-head-tall seated chibi scholar, reader sees most of her face, holding an open antiquarian book of constellations in her lap, glancing up from it with curiosity as if observing a star. One hand marks the page, the other gently steadies the spine. Full hair shoes and dress within frame, size and seated silhouette similar to image 1 (about 84% of square canvas height), isolated on genuine transparent background. Starlit Reverie night dress, deep ink-black charcoal velvet with restrained midnight plum folds, muted gold crescent and fine stitched star motifs on garment, a small antique-gold crescent and star pin on a dark beret, tiny astronomical detail attached to the book or belt. Use warm tea-brown highlights on her brown hair; avoid purple/dyed blue hair. Clearly defined rim of lighter champagne-gold thread on the dress so edges remain visible on a charcoal website. Her face and the book read clearly at 120 pixels, simple readable masses, fine but restrained details. No environment, platform, border, vignette, moon in the background, typography, particle field, second figure, watermark, white outline, fake checkerboard. True alpha transparency. One professional transparent PNG reading companion sprite.
+
+SHA256 of inputs followed by outputs:
+241c00d6f89eb30246b5038e6e4eb87ed7d21c77728ba705f859256e9cc0c268  metis-guide-chibi.png
+893279e16d067875b6641e4e6cb47b90edfd68c5e79db19a8927483d46be5046  A-night-concept.png
+f4fad254f8ea51a69681adbad7ce0f75f1168660c54e208e774263a30f47638a  metis-guide-night.png
+fa18d6a2eb5bb3e35bec15cd21b678fffdf76e2d63cca90b4eabd169be829aa5  metis-guide-night.webp
+
+--- Archived generation record · November 2026 teal character design ---
+The paths and current-version labels below refer to that historical revision.
+The previous images at these paths can be retrieved from the v0.1.0 release tag.
+
 Metis guide night outfit — 当前版本与历史生成记录
 当前版本日期：2026-11-09
 本轮用户追加要求：日夜区别包括发型与衣服，允许小幅手势差异；同一可爱Q版角色保持同尺寸、同头身比例及同腰上半身取景。

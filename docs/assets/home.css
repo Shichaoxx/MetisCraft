@@ -7,16 +7,25 @@
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(1.5rem, 4cqw, 4rem);
-  padding-block: clamp(1.25rem, 4cqw, 3rem);
+  gap: clamp(1.25rem, 3.4cqw, 3.4rem);
+  padding-block: clamp(.9rem, 2.2cqw, 1.75rem);
   border-block-end: 1px solid var(--metis-rule);
+}
+
+/* 顶部克制定位眉标，帮助首次来访读者一秒识别站点主题 / Subtle hero eyebrow */
+.md-typeset .home-eyebrow {
+  margin: 0 0 .45rem;
+  color: var(--metis-muted);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
 }
 
 .md-typeset .home-intro h1 {
   max-width: 12ch;
   margin: 0;
   font-family: var(--metis-display-font);
-  font-size: clamp(2.5rem, 5.8cqw, 4.6rem);
+  font-size: clamp(2.5rem, 5.6cqw, 4.4rem);
   font-weight: 500;
   letter-spacing: -.055em;
   line-height: 1.04;
@@ -35,12 +44,12 @@
   letter-spacing: -.035em;
 }
 
-.md-typeset .home-intro > p:first-of-type {
+.md-typeset .home-intro > h1 + p {
   max-width: 36ch;
-  margin-block: 1rem 1.2rem;
+  margin-block: .85rem 1.05rem;
   color: var(--metis-muted);
-  font-size: clamp(.85rem, 1.8cqw, 1.08rem);
-  line-height: 1.65;
+  font-size: clamp(.85rem, 1.8cqw, 1.05rem);
+  line-height: 1.62;
 }
 
 /* The full row is a link, including its section name and description. */
@@ -93,7 +102,7 @@
 }
 
 .md-typeset .home-specimen {
-  padding: clamp(1rem, 2.6cqw, 1.75rem);
+  padding: clamp(.9rem, 2.2cqw, 1.35rem);
   border: 1px solid var(--metis-rule);
   border-top: 2px solid var(--metis-accent);
   background: var(--metis-panel);
@@ -107,22 +116,34 @@
 }
 
 .md-typeset .home-specimen blockquote {
-  margin: .6rem 0 .8rem;
+  margin: .45rem 0 .45rem;
   padding: 0;
   border: 0;
   color: var(--metis-ink);
   font-family: var(--metis-display-font);
-  font-size: clamp(1rem, 2.25cqw, 1.45rem);
+  font-size: clamp(1rem, 2.15cqw, 1.38rem);
   font-style: italic;
-  line-height: 1.32;
+  line-height: 1.3;
+}
+
+/* 中文首页在英文原文示例下提供克制直译注释 / Subtle Chinese gloss below English prompt */
+.md-typeset .specimen-gloss {
+  margin: 0 0 .55rem;
+  color: var(--metis-muted);
+  font-size: .72rem;
+  line-height: 1.5;
 }
 
 .choice-readout {
   display: block;
   width: 100%;
-  max-width: 24rem;
+  max-width: 22.5rem;
   height: auto;
   margin-inline: auto;
+}
+
+.md-typeset .home-hero + h2 {
+  margin-top: 1.25rem;
 }
 
 .md-typeset .specimen-decisions {
@@ -202,7 +223,7 @@
 @container (max-width: 39rem) {
   .home-hero { grid-template-columns: minmax(0, 1fr); }
   .md-typeset .home-intro h1 { max-width: 16ch; }
-  .md-typeset .home-intro > p:first-of-type { max-width: 48ch; }
+  .md-typeset .home-intro > h1 + p { max-width: 48ch; }
 }
 
 @container (max-width: 23rem) {

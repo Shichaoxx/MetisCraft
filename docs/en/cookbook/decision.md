@@ -4,6 +4,10 @@ A customer reports a stolen card and two unfamiliar payments. The message was wr
 
 You can compare the request and response below without installing MetisCraft. Section 3 reports accuracy on a separate set of 3,080 held-out messages. It measures how often the model’s answers match labels derived from Banking77 intents using a fixed mapping.
 
+![From One Support Message to Dual Typed Decisions and Baseline Audit](../../visuals/figures/atlas-support-decision.en.svg)
+
+[Light SVG](../../visuals/figures/atlas-support-decision.en.svg) · [Dark SVG](../../visuals/figures/atlas-support-decision.en.dark.svg)
+
 ## 1. Define the question and its answers
 
 Download the complete [request JSON](../../examples/support-request.json) and [recorded response JSON](../../examples/support-response.json).
@@ -11,6 +15,8 @@ Download the complete [request JSON](../../examples/support-request.json) and [r
 The `state` is the material to judge. Each named question defines its type and instructions. A `choice` question supplies an option ID and description for every possible answer; `noul` asks for the probability of yes.
 
 This is the complete request recorded with the customer-routing example. The message was **written for the demonstration**. The six queue definitions are kept intact so that the output can be interpreted against the original answer space.
+
+<div class="metis-wrap-code" markdown="1">
 
 ```json
 {
@@ -36,6 +42,8 @@ This is the complete request recorded with the customer-routing example. The mes
   }
 }
 ```
+
+</div>
 
 The IDs `queue` and `urgent` let the caller match each answer to its question. Keep the option IDs and their meanings consistent with the data used to train the model.
 
@@ -82,9 +90,9 @@ The following response was produced by the trained Banking77-derived artifact fr
 
 The high probability describes this prediction. It does not by itself establish that the system is reliable. An application can use the two answers for routing and review, but a real escalation rule needs evaluation on the cases that application receives.
 
-<aside class="metis-reading-note" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="Metis in her academy outfit, holding a star-chart book" data-metis-dark-alt="Metis in her night outfit, holding a star-chart book" aria-label="Metis's reading tip" markdown="1">
+<aside class="metis-reading-note" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="Metis in a flower-trimmed beret, reading a star atlas" data-metis-dark-alt="Metis in a star-embroidered dress, looking up from her atlas" aria-label="Metis's reading tip" markdown="1">
 
-<figure class="metis-reading-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="View Metis's illustration in a new tab"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="Metis in her academy outfit, holding a star-chart book" width="120" height="120"></a></figure>
+<figure class="metis-reading-avatar"><a data-metis-full href="../../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="View Metis's illustration in a new tab"><img data-metis-portrait loading="lazy" decoding="async" src="../../visuals/figures/metis-guide-chibi.webp" alt="Metis in a flower-trimmed beret, reading a star atlas" width="120" height="120"></a></figure>
 
 <div class="metis-reading-copy" markdown="1">
 

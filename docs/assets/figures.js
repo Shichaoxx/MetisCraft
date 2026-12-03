@@ -4,6 +4,7 @@
   function variants(src) {
     const url = new URL(src, document.baseURI);
     if (!/\/tensor-analysis\/figures\/[^/]+\.(en|zh)(\.dark)?\.svg$/.test(url.pathname) &&
+        !/\/visuals\/figures\/[^/]+\.(en|zh)(\.dark)?\.svg$/.test(url.pathname) &&
         !/\/visuals\/figures\/(pipeline|judgments)(-mobile)?(-zh)?(\.dark)?\.svg$/.test(url.pathname)) return null;
     url.pathname = url.pathname.replace(/(?:\.dark)?\.svg$/, ".svg");
     const light = url.href;

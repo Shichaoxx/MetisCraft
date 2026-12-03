@@ -1,3 +1,25 @@
+Metis reading guide · 晴窗书影 / Sunlit Pages
+2026-11-25 · local candidate for review
+Identity: A / Parchment Librarian, v1.1 character handoff.
+Production: built-in image generation, transparent_background=true.
+Inputs in prompt order: A-face-reference.png, A-day-concept.png, chibi-reference.png.
+Output: separate 1254 × 1254 RGBA illustration, with a 480 px transparent WebP for the page.
+Public release and reuse terms await the owner's review.
+
+Generation prompt:
+Create an entirely new, individual chibi Metis (小墨) illustration as the reading companion for a scientific handbook. The supplied reference crops guide her identity, daytime costume, and head-to-body proportions only. Draw a fresh complete 2-head-tall chibi, seated, tilting her face slightly down toward the large open clothbound star atlas held carefully with both hands in front of her. Her eyes are open and clearly visible to the reader. Center one figure on a square fully transparent background with ample clear margin on all sides. Preserve canonical A's warm tea-brown long wavy hair, soft bangs, recognizable rounded face, amber-gold eyes; deep brown vintage beret with one cream flower and an antique-gold feather ornament. Ivory and warm parchment dress, restrained terracotta ribbon and antique gold accents. A little star motif embossed on the cover, expressive gentle concentration. Refined hand-inked Japanese chibi illustration with elegant tapered brown outlines, delicate cel shading and readable broad color masses. Optimize the complete silhouette and face for 120px website display. Shoes and hat in frame. Isolated character and the book only, no scenery, lettering, logos, decorative frame, white sticker border, contact sheet, second character, speech bubble, floating particles, solid color or checkerboard background. No source-image fragments. Render with true alpha transparency.
+
+SHA256 of inputs followed by outputs:
+63d140a02d58312ea523ce3555878336ca54a735be730ad310bbee06ed499357  A-face-reference.png
+ce651fdbbdf62ddda5d1e249e35c1c0aa2d163fe8e182897cb3c922cba39524d  A-day-concept.png
+5998a487da53525deee798d0a14a01d7fc5f1dc32ed4a60f5d0fac112a0b1f06  chibi-reference.png
+241c00d6f89eb30246b5038e6e4eb87ed7d21c77728ba705f859256e9cc0c268  metis-guide-chibi.png
+d7a1a68cc963b9dc7a6264479d363c6ee86c3fec847b3379826e3375059ffcd9  metis-guide-chibi.webp
+
+--- Archived generation record · November 2026 teal character design ---
+The paths and current-version labels below refer to that historical revision.
+The previous images at these paths can be retrieved from the v0.1.0 release tag.
+
 Metis Cookbook guide — approved chibi candidate, 2026-11-09
 
 Generated with the built-in Imagegen tool; the platform selects the model revision.

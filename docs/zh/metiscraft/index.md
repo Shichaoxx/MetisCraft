@@ -2,6 +2,10 @@
 
 MetisCraft 用一份配方组织决策模型的数据、训练、校准与评测。已有模型的运行目录时，可以直接从下方的预测与服务开始。
 
+![一份配方：从封存输入到哈希绑定产物与受控服务](../../visuals/figures/atlas-system-lifecycle.zh.svg)
+
+[浅色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.dark.svg)
+
 ## 安装与首次运行
 
 按[安装说明](../installation.md)安装软件。要在 CPU 上跑通一次完整流程，请用 Cookbook 的[首个模型教程](../cookbook/first-model.md)，从准备示例数据走到加载训练产物。

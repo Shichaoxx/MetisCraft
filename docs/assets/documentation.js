@@ -81,12 +81,30 @@
       img.dataset.figureReady = "true";
       img.tabIndex = 0;
       img.setAttribute("role", "button");
-      img.setAttribute("aria-label", (document.documentElement.lang.startsWith("zh") ? "放大图示：" : "Enlarge figure: ") + img.alt);
+      const zh = document.documentElement.lang.startsWith("zh");
+      img.setAttribute("aria-label", (zh ? "放大图示：" : "Enlarge figure: ") + img.alt);
       img.addEventListener("click", function () { showFigure(img); });
       img.addEventListener("keydown", function (event) {
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showFigure(img); }
       });
+      // 在窄屏下为可缩放矢量图追加轻量提示，不干扰图片居中对齐 / Subtle mobile tap-to-enlarge cue
+      const anchor = img.closest("picture") || img;
+      if (!anchor.nextElementSibling?.classList.contains("metis-figure-hint")) {
+        const hint = document.createElement("span");
+        hint.className = "metis-figure-hint";
+        hint.setAttribute("aria-hidden", "true");
+        hint.textContent = zh ? "点击图示可放大查看细节" : "Tap figure to enlarge";
+        anchor.insertAdjacentElement("afterend", hint);
+      }
     });
+    // 移动端点击目录项后自动收起本页目录 / Collapse mobile in-flow TOC after choosing a heading
+    const tocToggle = document.getElementById("__toc");
+    if (tocToggle && !tocToggle.dataset.metisTocBound) {
+      tocToggle.dataset.metisTocBound = "true";
+      document.querySelectorAll(".md-nav--secondary a[href]").forEach(function (link) {
+        link.addEventListener("click", function () { tocToggle.checked = false; });
+      });
+    }
   }
   function showFigure(img) {
     let dialog = document.getElementById("metis-figure-dialog");
@@ -105,6 +123,7 @@
     const enlarged = dialog.querySelector("img");
     enlarged.src = img.currentSrc || img.src;
     enlarged.alt = img.alt;
+    enlarged.dataset.figureTheme = img.dataset.figureTheme || (isDarkTheme() ? "dark" : "light");
     const original = dialog.querySelector("a");
     original.dataset.figureOriginal = "true";
     original.href = enlarged.src;
