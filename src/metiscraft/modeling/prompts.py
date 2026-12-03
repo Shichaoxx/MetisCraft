@@ -1,4 +1,4 @@
-"""Turn records into token sequences for the two readouts (design §6).
+"""Turn decision records into token sequences.
 
 Every prompt is assembled from separately tokenised segments, so the position of
 each candidate's last token is known exactly and nothing merges across segments.
@@ -26,11 +26,15 @@ letter at the start of the assistant turn. This is the format Tev1 trains on.
 Candidate-scalar readout (③), list layout: the shared prefix is followed by one
 segment per candidate; each candidate is scored from the hidden state of its last
 token. The pairs layout builds one sequence per candidate instead.
+
+The JevForge choice prompt marks the end of each independent candidate row.
+The Kev choice prompt marks each option end and the shared decision position.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import string
 from dataclasses import dataclass, field
 from itertools import product
@@ -41,6 +45,8 @@ from metiscraft.data.contract import NULL_OPTION_ID, Option, Record
 
 NULL_OPTION = Option(id=NULL_OPTION_ID, text="None of the above")
 YES, NO = "yes", "no"
+KEV_MARKERS = ("<|fim_prefix|>", "<|fim_middle|>", "<|box_start|>", "<|box_end|>", "<|fim_suffix|>")
+KEV_CONTROL = re.compile(r"<\|([A-Za-z0-9_]+)\|>")
 
 
 def render_state(state: Any) -> str:
@@ -138,6 +144,12 @@ class PromptBuilder:
         self.tok = tokenizer
         self.max_length = max_length
         self.prompt = prompt or PromptConfig()
+        self.kev_markers: tuple[int, ...] = ()
+        if self.prompt.style == "kev":
+            markers = tuple(single_token_id(tokenizer, marker) for marker in KEV_MARKERS)
+            if None in markers or len(set(markers)) != len(KEV_MARKERS):
+                raise ValueError("the Kev prompt requires five distinct Qwen marker tokens")
+            self.kev_markers = tuple(t for t in markers if t is not None)
 
     def _ids(self, text: str) -> list[int]:
         return self.tok.encode(text, add_special_tokens=False)
@@ -235,6 +247,8 @@ class PromptBuilder:
         return Encoded(ids, q.type, positions=positions)
 
     def candidate_pairs(self, record: Record) -> Encoded:
+        if self.prompt.style == "jevforge":
+            return self.jevforge(record)
         q = record.question
         if q.type == "noul":
             return Encoded([], q.type, pairs=[self._assemble(record, [self._ids("\nAnswer:")])])
@@ -245,3 +259,44 @@ class PromptBuilder:
             for o in choices_of(record)
         ]
         return Encoded([], q.type, pairs=pairs)
+
+    def jevforge(self, record: Record) -> Encoded:
+        if record.question.type != "choice":
+            raise ValueError(f"{record.id}: the JevForge prompt accepts choice questions")
+        state = render_state((record.input.context or {}).get("state", ""))
+        prefix = self._ids(
+            f"<|oj:state|>\n{state}\n<|oj:question|>\nchoice: {record.input.query}\n"
+        )
+        pairs = [
+            prefix + self._ids(f"[{option.id}] {option.text or ''}\n<|oj:answer|>")
+            for option in choices_of(record)
+        ]
+        longest = max(map(len, pairs))
+        if longest > self.max_length:
+            raise ValueError(f"{record.id}: longest candidate needs {longest} tokens > max_length")
+        return Encoded([], "choice", pairs=pairs)
+
+    def kev(self, record: Record, order: list[int] | None = None) -> Encoded:
+        if record.question.type != "choice":
+            raise ValueError(f"{record.id}: the Kev prompt accepts choice questions")
+        state = (record.input.context or {}).get("state", "")
+        if not isinstance(state, str):
+            raise ValueError(f"{record.id}: the Kev prompt requires a text state")
+        state_id, question_id, open_id, close_id, decide_id = self.kev_markers
+
+        def user_ids(text: str) -> list[int]:
+            # 字面标记属于文本，不可变成分隔符。Keep literal markers as text.
+            return self._ids(KEV_CONTROL.sub(r"<¦\1¦>", text))
+
+        ids = [state_id, *user_ids(state), question_id, *user_ids(record.input.query)]
+        options = choices_of(record)
+        positions = [0] * len(options)
+        for index in range(len(options)) if order is None else order:
+            option = options[index]
+            label = f"{option.id}: {option.text}" if option.text else option.id
+            ids.extend([open_id, *user_ids(label), close_id])
+            positions[index] = len(ids) - 1
+        ids.append(decide_id)
+        if len(ids) > self.max_length:
+            raise ValueError(f"{record.id}: the Kev prompt needs {len(ids)} tokens > max_length")
+        return Encoded(ids, "choice", positions=positions)

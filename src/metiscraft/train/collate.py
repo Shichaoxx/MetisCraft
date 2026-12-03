@@ -71,6 +71,8 @@ class Collator:
         if self.train and r.shuffle_train and n > 1:
             order = list(range(n))
             self.rng.shuffle(order)
+        if r.kind == "pointer":
+            return self.builder.kev(record, order)
         return self.builder.candidate_list(record, order)
 
     def __call__(self, rows: Sequence[dict[str, Any] | Record]) -> dict[str, Any]:

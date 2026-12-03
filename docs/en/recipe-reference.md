@@ -29,8 +29,8 @@ Generated from the same schema as the Chinese reference by [`recipe_reference.py
 |---|---|---|---|
 | `model.base` | str | required | Base directory relative to `models_root`; requires `SOURCE.json` and `SHA256SUMS`. |
 | `model.dtype` | `bf16` \| `fp16` \| `fp32` | `bf16` | Precision used to load model weights. |
-| `model.max_length` | int | `1024` | Maximum input tokens. Completion training reserves one token for the answer code; EOS is a target only. The plain prompt truncates state while preserving the question and candidates. `chat_json` rejects oversized inputs instead of truncating. |
-| `model.finetune.kind` | `lora` \| `full` \| `frozen` | `lora` | `lora` trains adapters; `full` tunes the base; `frozen` freezes it. A frozen scalar readout can train its new MLP head; a frozen answer-token readout has no new head and skips training. |
+| `model.max_length` | int | `1024` | Maximum input tokens. Completion training reserves one token for the answer code. Plain prompts truncate state to fit. Other prompt formats reject oversized inputs. |
+| `model.finetune.kind` | `lora` \| `full` \| `frozen` | `lora` | `lora` trains adapters, `full` tunes the base, and `frozen` freezes it. Scalar and pointer heads can train with a frozen base. |
 | `model.finetune.r` | int | `16` | LoRA rank. |
 | `model.finetune.alpha` | int | `32` | LoRA scaling factor. |
 | `model.finetune.dropout` | float | `0.0` | LoRA dropout probability. |
@@ -41,13 +41,13 @@ Generated from the same schema as the Chinese reference by [`recipe_reference.py
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `readout.kind` | `answer_token` \| `candidate_scalar` | required | `answer_token` gathers answer-code logits; `candidate_scalar` applies a scalar MLP to candidate representations. |
-| `readout.layout` | `list` \| `pairs` | `list` | Scalar layout: `list` (default) places all candidates in one causal sequence; `pairs` places each candidate in a separate sequence. |
-| `readout.head.hidden` | int | `256` | Scalar MLP hidden width. |
-| `readout.head.dropout` | float | `0.0` | Scalar MLP dropout probability. |
-| `readout.prompt.style` | `plain` \| `chat_json` | `plain` | Answer-token prompt: `plain` uses the text layout; `chat_json` puts JSON in the tokenizer chat template with thinking disabled and letter-coded choices or levels, as in the Tev1 recipe. `chat_json` accepts only choice and score questions. |
+| `readout.kind` | `answer_token` \| `candidate_scalar` \| `pointer` | required | `answer_token` gathers answer-code logits. `candidate_scalar` applies a scalar MLP. `pointer` scores scaled dot products between the decision and candidate projections. |
+| `readout.layout` | `list` \| `pairs` | `list` | `list` places all candidates in one causal sequence. `pairs` uses separate sequences and is used by the scalar head. |
+| `readout.head.hidden` | int | `256` | Scalar MLP hidden width or pointer projection width. |
+| `readout.head.dropout` | float | `0.0` | Scalar or pointer head dropout probability. |
+| `readout.prompt.style` | `plain` \| `chat_json` \| `jevforge` \| `kev` | `plain` | `plain` uses the text layout. `chat_json` uses a non-thinking chat template for choice and score. `jevforge` requires scalar `pairs`. `kev` requires pointer `list`. Both source-specific styles are for text choice questions. |
 | `readout.prompt.system` | str \| `null` | `null` | Optional system message for `chat_json`; null omits that turn. |
-| `readout.shuffle_train` | bool | `True` | Shuffle the scalar `list` prompt's candidate order during training to reduce position bias. It does not affect `pairs`. |
+| `readout.shuffle_train` | bool | `True` | Shuffle prompt order during scalar `list` or pointer training. |
 | `readout.infer_permutations` | `1` | `1` | Only 1 is implemented. Other values fail validation rather than silently doing nothing. |
 
 ## Objective

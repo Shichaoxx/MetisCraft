@@ -66,14 +66,12 @@ class HeadConfig(_Strict):
 
 
 class PromptConfig(_Strict):
-    # plain: MetisCraft's own text layout; chat_json: a JSON payload in the tokenizer's chat
-    # template with thinking off and lettered options (answer-token readout only)
-    style: Literal["plain", "chat_json"] = "plain"
+    style: Literal["plain", "chat_json", "jevforge", "kev"] = "plain"
     system: str | None = None  # chat_json: the system message, if any
 
 
 class ReadoutConfig(_Strict):
-    kind: Literal["answer_token", "candidate_scalar"]
+    kind: Literal["answer_token", "candidate_scalar", "pointer"]
     layout: Literal["list", "pairs"] = "list"
     head: HeadConfig = Field(default_factory=HeadConfig)
     prompt: PromptConfig = Field(default_factory=PromptConfig)
@@ -82,8 +80,17 @@ class ReadoutConfig(_Strict):
 
     @model_validator(mode="after")
     def _prompt_fits(self) -> ReadoutConfig:
-        if self.prompt.style != "plain" and self.kind != "answer_token":
-            raise ValueError(f"prompt.style={self.prompt.style} needs kind=answer_token")
+        if self.prompt.style == "chat_json" and self.kind != "answer_token":
+            raise ValueError("prompt.style=chat_json needs kind=answer_token")
+        if self.prompt.style == "jevforge" and (self.kind, self.layout) != (
+            "candidate_scalar",
+            "pairs",
+        ):
+            raise ValueError("prompt.style=jevforge needs kind=candidate_scalar and layout=pairs")
+        if self.prompt.style == "kev" and self.kind != "pointer":
+            raise ValueError("prompt.style=kev needs kind=pointer")
+        if self.kind == "pointer" and (self.prompt.style, self.layout) != ("kev", "list"):
+            raise ValueError("kind=pointer needs prompt.style=kev and layout=list")
         return self
 
 

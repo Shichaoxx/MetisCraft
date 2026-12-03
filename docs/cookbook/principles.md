@@ -8,13 +8,14 @@ MetisCraft 是 JevLike 判断模型工具包。输入由材料、问题和答案
 
 来源与分组记录是计算契约的一部分：同一材料派生的问题共享 `group`，拟合与评测用途不得交叉；`provenance` 保留来源版本和原始行号。
 
-## 两类读出，三条实现路径
+## 读出路径
 
 | 路径 | 核心计算 | 候选可见性 |
 |---|---|---|
 | `answer_token` | 末位置 hidden → 词表 logits → 答案码 gather | 提示内按因果方向可见；读出位置看到全部候选 |
 | `candidate_scalar` / `list`（默认） | 候选位置 gather → 共享 MLP | 后候选可以看到前候选 |
 | `candidate_scalar` / `pairs` | 每候选一行 → 末位置 MLP → scatter | 不同候选行不互相读取 |
+| `pointer` | 题末和候选段末投影 → 缩放点积 | 决策位置读取全部候选，候选之间按因果顺序可见 |
 
 详细公式和数值例见[答案 token](../zh/tensor-analysis/answer-token.md)及[标量头](../zh/tensor-analysis/scalar-heads.md)。pairs 可以批量执行；序列数不等于串行模型调用次数。共享前缀树是研究机制，当前包没有实现。
 

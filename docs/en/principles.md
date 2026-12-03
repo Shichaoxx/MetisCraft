@@ -8,13 +8,14 @@ A request may contain multiple questions; each question becomes one `Record`. Ba
 
 Provenance and grouping belong to the computation contract. Questions derived from the same material share a `group`, fitting and evaluation roles must not overlap, and `provenance` retains the source revision and row identity.
 
-## Two readouts, three implemented paths
+## Readout paths
 
 | Path | Core computation | Candidate visibility |
 |---|---|---|
 | `answer_token` | Final hidden → vocabulary logits → answer-code gather | Causal order within the prompt; the readout position sees all candidates |
 | `candidate_scalar` / `list` (default) | Candidate-position gather → shared MLP | Later candidates can see earlier candidates |
 | `candidate_scalar` / `pairs` | One row per candidate → final-position MLP → scatter | Separate candidate rows do not read each other |
+| `pointer` | Project decision and option-end states → scaled dot products | The decision position sees every candidate, with causal order among candidates |
 
 See [answer tokens](tensor-analysis/answer-token.md) and [scalar heads](tensor-analysis/scalar-heads.md) for equations and numerical examples. Pairs can be batched; sequence counts do not equal sequential model calls. Shared-prefix tree packing is a research mechanism that the current package does not implement.
 
