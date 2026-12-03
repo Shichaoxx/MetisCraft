@@ -12,6 +12,14 @@ from build_docs import ORIGIN, PREFIX
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "build/documentation/site"
+LINK_ATTRIBUTES = (
+    "src",
+    "href",
+    "data-metis-light-src",
+    "data-metis-light-full-src",
+    "data-metis-dark-src",
+    "data-metis-dark-full-src",
+)
 
 
 class Links(HTMLParser):
@@ -27,7 +35,7 @@ class Links(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "a" and attrs.get("name"):
             self.ids.add(attrs["name"])
-        for key in ("src", "href"):
+        for key in LINK_ATTRIBUTES:
             if attrs.get(key):
                 self.links.append(attrs[key])
 
