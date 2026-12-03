@@ -1,7 +1,7 @@
 # Banking77 (77 intents, choice) with the candidate-scalar readout (③, list layout).
 # Pairs with banking77/qwen3-0.6b-base_answer-token.yaml: same data/evaluation settings; readout and max_length differ (768 vs 1024).
 task: banking77
-data: {dataset: banking77}
+data: {dataset: banking77, version: rev-18469841-calib-v2}
 model:
   base: qwen3/0.6b-base-da87bfb6
   dtype: bf16

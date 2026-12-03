@@ -56,6 +56,39 @@ def test_eval_first_dedup_in_pipeline(data_root, tmp_path):
     assert dv.meta()["splits"]["test"]["rows"] == 2
 
 
+def test_banking77_removes_calibration_overlap_in_a_new_version(data_root, monkeypatch):
+    from metiscraft.data import prepare
+    from metiscraft.data.usage import validate_split_isolation
+    from tests.data.fixtures import shard
+
+    def fetch(entry, root, raw):
+        files = fake_fetcher(entry, root, raw)
+        # 第 42 条会按哈希划入校准集。Message 42 hashes into calibration.
+        shard(raw, "data", "test", [{"text": "\nMessage number 42", "label": 0}])
+        return files
+
+    entry = prepare.get_entry("banking77")
+    with monkeypatch.context() as old:
+        old.setattr(
+            prepare,
+            "get_entry",
+            lambda name: entry.model_copy(update={"deduplicate_calibration": False}),
+        )
+        legacy = prepare_dataset("banking77", data_root, fetcher=fetch)
+    roles = ("train", "calib", "dev", "test")
+    with pytest.raises(ValueError, match="data leakage"):
+        validate_split_isolation({role: legacy.load(role) for role in roles})
+
+    corrected = prepare_dataset("banking77", data_root, fetcher=fetch)
+    assert corrected.root != legacy.root and legacy.verify() > 0
+    validate_split_isolation({role: corrected.load(role) for role in roles})
+    for role in ("train", "dev", "test"):
+        assert corrected.split_path(role).read_bytes() == legacy.split_path(role).read_bytes()
+    report = json.loads((corrected.manifests_dir / "dedup_report.json").read_text())
+    assert report["calibration"]["excluded_ids"] == ["banking77:train:42"]
+    assert len(corrected.load("calib")) == len(legacy.load("calib")) - 1
+
+
 def _row(rid, digest, group=None):
     row = {"id": rid, "provenance": {"input_hash": digest}}
     if group:

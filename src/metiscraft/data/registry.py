@@ -31,6 +31,7 @@ class DatasetEntry(BaseModel):
     lineage: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     carve_fraction: float = 0.05
+    deduplicate_calibration: bool = False
 
     @property
     def repo(self) -> str:
@@ -47,7 +48,8 @@ class DatasetEntry(BaseModel):
 
     @property
     def default_version(self) -> str:
-        return f"rev-{self.revision[:8]}"
+        suffix = "-calib-v2" if self.deduplicate_calibration else ""
+        return f"rev-{self.revision[:8]}{suffix}"
 
     @property
     def judgments(self) -> list[str]:

@@ -1,7 +1,7 @@
 # Banking77 (77 intents, choice) with the answer-token readout (①): options are listed with
 # single-token codes and the code logits are read at the answer position.
 task: banking77
-data: {dataset: banking77}
+data: {dataset: banking77, version: rev-18469841-calib-v2}
 model:
   base: qwen3/0.6b-base-da87bfb6
   dtype: bf16

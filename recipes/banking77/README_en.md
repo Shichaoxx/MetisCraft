@@ -8,7 +8,7 @@ Online banking intent classification: select one of 77 intents for a customer me
 | Upstream | [`PolyAI/banking77`](https://huggingface.co/datasets/PolyAI/banking77) @ `18469841` |
 | License | CC-BY-4.0; attribution required; trained artifacts retain applicable upstream terms |
 | Judgment type | Choice |
-| Splits | train 8,988 (upstream train); calib 473 (5% hash split from upstream train); dev 537 (5% hash split from upstream train); test 3,080 (upstream test) |
+| Current splits | `rev-18469841-calib-v2`. Train 8,988, calib 471, dev 537, test 3,080. Calib and dev are hash partitions of upstream train. Test uses upstream test. |
 
 ## Recipe
 
@@ -26,6 +26,8 @@ metiscraft train recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml
 ```
 
 ## Recorded results
+
+The two Qwen runs below used `rev-18469841`. Two of its 473 calibration messages also appear in test. Data preparation now excludes these messages before temperature fitting and records their IDs in `manifests/dedup_report.json`. Train, dev and test files have identical SHA-256 hashes across the two versions.
 
 ### ① Answer token: `qwen3-0.6b-base_answer-token.yaml`
 

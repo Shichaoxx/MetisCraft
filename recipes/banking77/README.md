@@ -8,7 +8,7 @@
 | 上游 | [`PolyAI/banking77`](https://huggingface.co/datasets/PolyAI/banking77) @ `18469841` |
 | 许可证 | CC-BY-4.0；条款：需署名；用它训练的产物：按上游许可证 |
 | 判断类型 | 选择 choice |
-| 划分 | train 8,988（上游 train）；calib 473（从上游 train 按哈希切出 5%）；dev 537（从上游 train 按哈希切出 5%）；test 3,080（上游 test） |
+| 当前划分 | `rev-18469841-calib-v2`。train 8,988，calib 471，dev 537，test 3,080。calib 和 dev 从上游 train 按哈希划出，test 使用上游测试集。 |
 
 ## 配方
 
@@ -26,6 +26,8 @@ metiscraft train recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml
 ```
 
 ## 验收结果
+
+下列两次 Qwen 运行均使用历史版本 `rev-18469841`。该版本有 473 条校准消息，其中两条也出现在测试集。新版数据准备会在拟合温度前排除这两条，并在 `manifests/dedup_report.json` 中记录 ID。新旧版 train、dev、test 文件的 SHA-256 逐一相同。
 
 ### ① 答案 token：`qwen3-0.6b-base_answer-token.yaml`
 

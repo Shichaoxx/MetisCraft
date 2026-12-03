@@ -31,6 +31,7 @@ from metiscraft.data.store import (
     write_jsonl,
     write_sha256sums,
 )
+from metiscraft.data.usage import EVALUATION_ROLES, validate_split_isolation
 
 Fetcher = Callable[[DatasetEntry, Path, Path], list[str] | FetchResult]
 
@@ -120,6 +121,22 @@ def prepare_dataset(
         dedup_report: dict[str, Any] | None = None
         if "train" in roles:
             roles["train"], dedup_report = eval_first_filter(roles["train"], eval_sets)
+        if entry.deduplicate_calibration:
+            held_out = {role: rows for role, rows in roles.items() if role in EVALUATION_ROLES}
+            original = roles["calib"]
+            roles["calib"], _ = eval_first_filter(original, held_out)
+            kept_ids = {row["id"] for row in roles["calib"]}
+            excluded = [row["id"] for row in original if row["id"] not in kept_ids]
+            dedup_report = {
+                **(dedup_report or {}),
+                "calibration": {
+                    "checked_against": sorted(held_out),
+                    "rows_before": len(original),
+                    "rows_after": len(roles["calib"]),
+                    "excluded_ids": excluded,
+                },
+            }
+            validate_split_isolation(roles)
 
         split_meta = {}
         for role, rows in roles.items():

@@ -22,6 +22,7 @@ datasets:
 
   banking77:
     tier: must
+    deduplicate_calibration: true
     hf: PolyAI/banking77@1846984189f2bc0ac51c6fc3a600fa9e1714e0c6
     files: [README.md, "data/*.parquet"]
     judgment: choice
