@@ -12,14 +12,20 @@ from __future__ import annotations
 
 import math
 import os
-import re
+from itertools import pairwise
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
-from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, PathPatch, Polygon, Rectangle
+from matplotlib.patches import (
+    Circle,
+    FancyArrowPatch,
+    FancyBboxPatch,
+    PathPatch,
+    Rectangle,
+)
 from matplotlib.path import Path
 
 # 自动探测可用的中文字体 / Auto-detect installed CJK font across macOS and Linux
@@ -97,7 +103,8 @@ def mix(color: str, pct: float, base: str) -> str:
     rgb = [int(c[i : i + 2], 16) for i in (0, 2, 4)]
     brgb = [int(b[i : i + 2], 16) for i in (0, 2, 4)]
     a = pct / 100.0
-    return "#%02X%02X%02X" % tuple(round(v * a + bv * (1.0 - a)) for v, bv in zip(rgb, brgb))
+    channels = (round(v * a + bv * (1.0 - a)) for v, bv in zip(rgb, brgb, strict=True))
+    return "#" + "".join(f"{value:02X}" for value in channels)
 
 
 class AtlasCanvas:
@@ -148,7 +155,12 @@ class AtlasCanvas:
 
     def text_bbox(self, t):
         e = t.get_window_extent(self.renderer())
-        return (e.x0 / self.dpi, self.H - e.y1 / self.dpi, e.x1 / self.dpi, self.H - e.y0 / self.dpi)
+        return (
+            e.x0 / self.dpi,
+            self.H - e.y1 / self.dpi,
+            e.x1 / self.dpi,
+            self.H - e.y0 / self.dpi,
+        )
 
     def measure_w(self, s: str, size: float, bold: bool = False) -> float:
         t = self.ax.text(0, 0, s, fontsize=size, weight="bold" if bold else "normal", alpha=0)
@@ -218,7 +230,7 @@ class AtlasCanvas:
                 (x, self.Y(y + h)),
                 w,
                 h,
-                boxstyle="round,pad=0,rounding_size=%g" % rr,
+                boxstyle=f"round,pad=0,rounding_size={rr:g}",
                 fc=fc_val,
                 ec=ec_val,
                 lw=lw,
@@ -232,18 +244,50 @@ class AtlasCanvas:
             self._reg("obj", group, name or group, bbox=(x, y, x + w, y + h))
         return (x, y, x + w, y + h)
 
-    def hrule(self, x0: float, x1: float, y: float, color: str = "RULE", lw: float = 0.8, ls="-", z: int = 1):
+    def hrule(
+        self,
+        x0: float,
+        x1: float,
+        y: float,
+        color: str = "RULE",
+        lw: float = 0.8,
+        ls="-",
+        z: int = 1,
+    ):
         self.ax.plot(
-            [x0, x1], [self.Y(y), self.Y(y)], color=self.c(color), lw=lw, ls=ls, zorder=z, solid_capstyle="butt"
+            [x0, x1],
+            [self.Y(y), self.Y(y)],
+            color=self.c(color),
+            lw=lw,
+            ls=ls,
+            zorder=z,
+            solid_capstyle="butt",
         )
 
-    def vrule(self, x: float, y0: float, y1: float, color: str = "RULE", lw: float = 0.8, ls="-", z: int = 1):
+    def vrule(
+        self,
+        x: float,
+        y0: float,
+        y1: float,
+        color: str = "RULE",
+        lw: float = 0.8,
+        ls="-",
+        z: int = 1,
+    ):
         self.ax.plot(
-            [x, x], [self.Y(y0), self.Y(y1)], color=self.c(color), lw=lw, ls=ls, zorder=z, solid_capstyle="butt"
+            [x, x],
+            [self.Y(y0), self.Y(y1)],
+            color=self.c(color),
+            lw=lw,
+            ls=ls,
+            zorder=z,
+            solid_capstyle="butt",
         )
 
     def dot(self, x: float, y: float, color: str = "GRAPHITE", r: float = 0.028, z: int = 6):
-        self.ax.add_patch(Circle((x, self.Y(y)), radius=r, fc=self.c(color), ec=self.bg, lw=0.55, zorder=z))
+        self.ax.add_patch(
+            Circle((x, self.Y(y)), radius=r, fc=self.c(color), ec=self.bg, lw=0.55, zorder=z)
+        )
 
     # ---- 圆角正交路由与箭头系统 / Rounded Orthogonal Routing & Connector System ----
     def arrow(
@@ -365,7 +409,7 @@ class AtlasCanvas:
             )
         )
         if register:
-            for a, b in zip(pts[:-1], pts[1:]):
+            for a, b in pairwise(pts):
                 self.links.append((a[0], a[1], b[0], b[1], src, dst))
 
     def fork_bus(
@@ -458,12 +502,25 @@ class AtlasCanvas:
                     (x_bus, self.Y(y_dst)),
                 ]
                 codes = [Path.MOVETO, Path.LINETO, Path.CURVE3, Path.CURVE3, Path.LINETO]
-                self.ax.add_patch(PathPatch(Path(verts, codes), fc="none", ec=col, lw=lw, ls=ls, zorder=z))
+                self.ax.add_patch(
+                    PathPatch(Path(verts, codes), fc="none", ec=col, lw=lw, ls=ls, zorder=z)
+                )
             if register:
                 self.links.append((x_src, y_src, x_bus, y_src, src_name, dst))
                 self.links.append((x_bus, y_src, x_bus, y_dst, src_name, dst))
         self.arrow(
-            x_bus, y_dst, x_dst, y_dst, color=col, lw=lw, ls=ls, dot=False, src=None, dst=dst, z=z, register=register
+            x_bus,
+            y_dst,
+            x_dst,
+            y_dst,
+            color=col,
+            lw=lw,
+            ls=ls,
+            dot=False,
+            src=None,
+            dst=dst,
+            z=z,
+            register=register,
         )
 
     # ---- 瑞士编辑版式组件 / Swiss Editorial Layout Components ----
@@ -482,10 +539,37 @@ class AtlasCanvas:
         """顶部双线报头。 / Crisp Swiss editorial masthead."""
         self.hrule(x0, x1, y, color="INK", lw=1.55, z=3)
         self.hrule(x0, x0 + 1.60, y, color=accent, lw=2.6, z=4)
-        self.text(x0, y + 0.19, kicker, size=7.6, color=accent, bold=True, ha="left", group="masthead", name="kicker")
-        self.text(x0, y + 0.47, title, size=13.2, color="INK", bold=True, ha="left", group="masthead", name="title")
         self.text(
-            x0, y + 0.74, subtitle, size=8.3, color="GRAPHITE", ha="left", group="masthead", name="subtitle"
+            x0,
+            y + 0.19,
+            kicker,
+            size=7.6,
+            color=accent,
+            bold=True,
+            ha="left",
+            group="masthead",
+            name="kicker",
+        )
+        self.text(
+            x0,
+            y + 0.47,
+            title,
+            size=13.2,
+            color="INK",
+            bold=True,
+            ha="left",
+            group="masthead",
+            name="title",
+        )
+        self.text(
+            x0,
+            y + 0.74,
+            subtitle,
+            size=8.3,
+            color="GRAPHITE",
+            ha="left",
+            group="masthead",
+            name="subtitle",
         )
         if right_tag:
             self.text(
@@ -527,9 +611,25 @@ class AtlasCanvas:
     ) -> float:
         """宏观全景导览带。 / Top 3-second macro orientation ribbon."""
         h = 0.66
-        self.rect(x0, y, x1 - x0, h, fc="SOFT", ec="RULE", lw=0.75, r=0.04, group="macro-bg", z=0, register=False)
-        self.rect(x0, y + 0.03, 0.055, h - 0.06, fc=accent, ec="none", lw=0, r=0.015, z=1, register=False)
-        self.text(x0 + 0.15, y + 0.23, label, size=7.6, color=accent, bold=True, ha="left", register=False)
+        self.rect(
+            x0,
+            y,
+            x1 - x0,
+            h,
+            fc="SOFT",
+            ec="RULE",
+            lw=0.75,
+            r=0.04,
+            group="macro-bg",
+            z=0,
+            register=False,
+        )
+        self.rect(
+            x0, y + 0.03, 0.055, h - 0.06, fc=accent, ec="none", lw=0, r=0.015, z=1, register=False
+        )
+        self.text(
+            x0 + 0.15, y + 0.23, label, size=7.6, color=accent, bold=True, ha="left", register=False
+        )
         self.text(x0 + 0.15, y + 0.45, sublabel, size=7.0, color="MUTED", ha="left", register=False)
         self.vrule(x0 + left_w, y + 0.10, y + h - 0.10, color="RULE", lw=0.75, z=1)
 
@@ -553,9 +653,27 @@ class AtlasCanvas:
                 name=f"mac:{i}",
                 z=2,
             )
-            self.rect(cx + 0.08, y + 0.15, 0.23, 0.19, fc=scol, ec="none", lw=0, r=0.025, z=3, register=False)
+            self.rect(
+                cx + 0.08,
+                y + 0.15,
+                0.23,
+                0.19,
+                fc=scol,
+                ec="none",
+                lw=0,
+                r=0.025,
+                z=3,
+                register=False,
+            )
             self.text(
-                cx + 0.195, y + 0.245, num, size=7.0, color="BADGE_INK", bold=True, register=False, zorder=11
+                cx + 0.195,
+                y + 0.245,
+                num,
+                size=7.0,
+                color="BADGE_INK",
+                bold=True,
+                register=False,
+                zorder=11,
             )
             t1 = self.text(
                 cx + 0.37,
@@ -591,7 +709,7 @@ class AtlasCanvas:
                     lw=1.0,
                     ms=7.6,
                     src=f"mac:{i}",
-                    dst=f"mac:{i+1}",
+                    dst=f"mac:{i + 1}",
                     z=4,
                 )
         return y + h
@@ -609,13 +727,24 @@ class AtlasCanvas:
     ) -> float:
         """开放式分区顶栏。 / Editorial section header with optional soft tonal backdrop."""
         if fill_h is not None:
-            self.rect(x0, y, x1 - x0, fill_h, fc=bg, ec="HAIR", lw=0.75, r=0.045, z=0, register=False)
+            self.rect(
+                x0, y, x1 - x0, fill_h, fc=bg, ec="HAIR", lw=0.75, r=0.045, z=0, register=False
+            )
         self.hrule(x0, x1, y, color="RULE", lw=0.85, z=1)
         self.hrule(x0, x0 + 1.35, y, color=accent, lw=2.0, z=2)
         tw = self.measure_w(tag, 7.5, bold=True) + 0.22
-        self.rect(x0 + 0.12, y + 0.10, tw, 0.22, fc=accent, ec="none", lw=0, r=0.03, z=2, register=False)
+        self.rect(
+            x0 + 0.12, y + 0.10, tw, 0.22, fc=accent, ec="none", lw=0, r=0.03, z=2, register=False
+        )
         self.text(
-            x0 + 0.12 + tw / 2, y + 0.21, tag, size=7.5, color="BADGE_INK", bold=True, register=False, zorder=11
+            x0 + 0.12 + tw / 2,
+            y + 0.21,
+            tag,
+            size=7.5,
+            color="BADGE_INK",
+            bold=True,
+            register=False,
+            zorder=11,
         )
         if subtitle:
             self.text(
@@ -654,9 +783,34 @@ class AtlasCanvas:
         ec = accent if style == "core" else ("RULE" if style != "tint" else self.border(accent, 45))
         lw = 1.30 if style == "core" else 0.85
         fill = self.tint(accent, 11) if style == "tint" else fc
-        self.rect(x, y, w, h, fc=fill, ec=ec, lw=lw, r=0.04, ls=ls, group=name, name=name, z=2, register=register)
+        self.rect(
+            x,
+            y,
+            w,
+            h,
+            fc=fill,
+            ec=ec,
+            lw=lw,
+            r=0.04,
+            ls=ls,
+            group=name,
+            name=name,
+            z=2,
+            register=register,
+        )
         if style != "dashed":
-            self.rect(x + 0.015, y + 0.04, 0.052, h - 0.08, fc=accent, ec="none", lw=0, r=0.015, z=3, register=False)
+            self.rect(
+                x + 0.015,
+                y + 0.04,
+                0.052,
+                h - 0.08,
+                fc=accent,
+                ec="none",
+                lw=0,
+                r=0.015,
+                z=3,
+                register=False,
+            )
         n = len(lines)
         block = 0.21 + n * pitch if n else 0.18
         y0 = y + (h - block) / 2
@@ -712,9 +866,30 @@ class AtlasCanvas:
         fc = color if solid else self.tint(color, 13)
         ec = "none" if solid else self.border(color, 48)
         ink = "BADGE_INK" if solid else "INK"
-        self.rect(x, y, w, h, fc=fc, ec=ec, lw=0.8, r=0.035, group=group, name=group, z=3, register=register)
+        self.rect(
+            x,
+            y,
+            w,
+            h,
+            fc=fc,
+            ec=ec,
+            lw=0.8,
+            r=0.035,
+            group=group,
+            name=group,
+            z=3,
+            register=register,
+        )
         t = self.text(
-            x + w / 2, y + h / 2, label, size=size, color=ink, bold=bold, group=group, register=False, zorder=11
+            x + w / 2,
+            y + h / 2,
+            label,
+            size=size,
+            color=ink,
+            bold=bold,
+            group=group,
+            register=False,
+            zorder=11,
         )
         self.fit.append((group, (x, y, x + w, y + h), [t]))
         return (x, y, x + w, y + h)
@@ -751,9 +926,25 @@ class AtlasCanvas:
     ) -> float:
         """底部来源与边界说明栏。 / Bottom provenance and boundary ledger."""
         h = pad * 2 + sum(len(r[1]) * lh for r in rows) + rowgap * (len(rows) - 1)
-        self.rect(x, y, w, h, fc="PLATE", ec="RULE", lw=0.8, r=0.04, group="ledger-box", name="ledger-box", z=0)
-        self.rect(x, y + 0.03, 0.055, h - 0.06, fc=accent, ec="none", lw=0, r=0.015, z=1, register=False)
-        self.vrule(x + rail + pad + 0.05, y + pad * 0.65, y + h - pad * 0.65, color="RULE", lw=0.8, z=1)
+        self.rect(
+            x,
+            y,
+            w,
+            h,
+            fc="PLATE",
+            ec="RULE",
+            lw=0.8,
+            r=0.04,
+            group="ledger-box",
+            name="ledger-box",
+            z=0,
+        )
+        self.rect(
+            x, y + 0.03, 0.055, h - 0.06, fc=accent, ec="none", lw=0, r=0.015, z=1, register=False
+        )
+        self.vrule(
+            x + rail + pad + 0.05, y + pad * 0.65, y + h - pad * 0.65, color="RULE", lw=0.8, z=1
+        )
         cy = y + pad
         for label, lines in rows:
             self.text(
@@ -779,7 +970,9 @@ class AtlasCanvas:
                 )
                 self.fit.append((f"ledger:{label}:{k}", (x + rail + pad, y, x + w, y + h), [t]))
             cy += len(lines) * lh + rowgap
-        self.text(x + w, y + h + 0.18, colophon, size=7.1, color="MUTED", ha="right", name="colophon")
+        self.text(
+            x + w, y + h + 0.18, colophon, size=7.1, color="MUTED", ha="right", name="colophon"
+        )
         return h
 
     # ---- 自动排版审计与导出 / Automated layout audit & export ----
@@ -799,8 +992,9 @@ class AtlasCanvas:
                     or tb[3] > bb[3] - 0.01
                 ):
                     print(
-                        "fit: overflow in '%s': %r (text %.2f..%.2f / %.2f..%.2f, box %.2f..%.2f / %.2f..%.2f)"
-                        % (name, t.get_text()[:34], tb[0], tb[2], tb[1], tb[3], bb[0], bb[2], bb[1], bb[3])
+                        f"fit: overflow in '{name}': {t.get_text()[:34]!r} "
+                        f"(text {tb[0]:.2f}..{tb[2]:.2f} / {tb[1]:.2f}..{tb[3]:.2f}, "
+                        f"box {bb[0]:.2f}..{bb[2]:.2f} / {bb[1]:.2f}..{bb[3]:.2f})"
                     )
                     bad += 1
         if bad and strict:
@@ -825,16 +1019,24 @@ class AtlasCanvas:
         bad = []
         for i, (gi, ni, _, a) in enumerate(boxes):
             for gj, nj, _, b in boxes[i + 1 :]:
-                if gi == gj or ("ledger" in gi and "ledger" in gj) or (gi == "masthead" and gj == "masthead"):
+                if (
+                    gi == gj
+                    or ("ledger" in gi and "ledger" in gj)
+                    or (gi == "masthead" and gj == "masthead")
+                ):
                     continue
                 d = max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3])
                 if d < gap:
                     bad.append((round(d, 3), ni, nj))
         for x0, y0, x1, y1, src, dst in self.links:
             for g, n, k, bb in boxes:
-                if k == "obj" and g not in (src, dst) and _seg_hits_box(x0, y0, x1, y1, bb, shrink=0.025):
+                if (
+                    k == "obj"
+                    and g not in (src, dst)
+                    and _seg_hits_box(x0, y0, x1, y1, bb, shrink=0.025)
+                ):
                     bad.append((-1, "connector", n))
-        for g, n, k, bb in boxes:
+        for _group, n, _kind, bb in boxes:
             if bb[0] < -0.01 or bb[1] < -0.01 or bb[2] > self.W + 0.01 or bb[3] > self.H + 0.01:
                 bad.append((-9, "outside canvas", n))
         if bad:
@@ -844,8 +1046,11 @@ class AtlasCanvas:
                 raise SystemExit(f"audit failed with {len(bad)} finding(s)")
         return bad
 
-    def save_svg(self, path: str | os.PathLike, preview_png: str | os.PathLike | None = None, dpi: int = 190):
-        """导出矢量 SVG（可选同时输出 PNG 预览供人工核查）。 / Export vector SVG (+ optional preview PNG)."""
+    def save_svg(
+        self, path: str | os.PathLike, preview_png: str | os.PathLike | None = None, dpi: int = 190
+    ):
+        """导出矢量 SVG（可选同时输出 PNG 预览供人工核查）。
+        Export vector SVG with an optional PNG preview."""
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self.fig.savefig(path, facecolor=self.bg)
         if preview_png is not None:

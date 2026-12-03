@@ -29,13 +29,16 @@ def draw_system_lifecycle(lang: str, theme: str) -> AtlasCanvas:
         M,
         14.0 - M,
         0.22,
-        "METISCRAFT · 系统架构与治理图谱" if zh else "METISCRAFT · SYSTEM ARCHITECTURE & GOVERNANCE",
+        "METISCRAFT · 系统架构与治理图谱"
+        if zh
+        else "METISCRAFT · SYSTEM ARCHITECTURE & GOVERNANCE",
         "一份配方：从封存输入到哈希绑定产物与受控服务"
         if zh
         else "One Recipe: Sealed Inputs, Hash-Bound Artifacts & Guarded Serving",
         "把数据划分、本地基座校验、校准哈希绑定与多任务路由统一在同一条可审计工程主干"
         if zh
-        else "Unifying split isolation, pinned local bases, hash-bound calibration, and fail-closed task routing",
+        else "Unifying split isolation, pinned local bases, hash-bound calibration, "
+        "and fail-closed task routing",
         right_tag="v0.1.0 · 可审计工程视图" if zh else "v0.1.0 · System View",
         right_sub="浅色 / 深色双主题矢量图" if zh else "Light / Dark vector plate",
         accent="OCHRE",
@@ -243,8 +246,28 @@ def draw_system_lifecycle(lang: str, theme: str) -> AtlasCanvas:
     # 内部垂直连接：artifact -> eval & artifact -> calibration (哈希绑定)
     ex_mid = (b_eval[0] + b_eval[2]) / 2
     cx_mid = (b_cal[0] + b_cal[2]) / 2
-    c.arrow(ex_mid, b_art[3] + 0.03, ex_mid, b_eval[1] - 0.03, color="SAGE", lw=1.05, dot=True, src="run-artifact", dst="run-eval")
-    c.arrow(cx_mid, b_art[3] + 0.03, cx_mid, b_cal[1] - 0.03, color="PLUM", lw=1.15, dot=True, src="run-artifact", dst="run-calib")
+    c.arrow(
+        ex_mid,
+        b_art[3] + 0.03,
+        ex_mid,
+        b_eval[1] - 0.03,
+        color="SAGE",
+        lw=1.05,
+        dot=True,
+        src="run-artifact",
+        dst="run-eval",
+    )
+    c.arrow(
+        cx_mid,
+        b_art[3] + 0.03,
+        cx_mid,
+        b_cal[1] - 0.03,
+        color="PLUM",
+        lw=1.15,
+        dot=True,
+        src="run-artifact",
+        dst="run-calib",
+    )
     c.text(
         ex_mid,
         (b_art[3] + b_eval[1]) / 2,
@@ -401,19 +424,24 @@ def draw_system_lifecycle(lang: str, theme: str) -> AtlasCanvas:
             (
                 "源码边界" if zh else "Source Map",
                 [
-                    "Record (src/metiscraft/data/contract.py) · Recipe (config.py) · run_recipe (pipeline.py) · Predictor.load (serve/predictor.py)"
+                    "Record (src/metiscraft/data/contract.py) · Recipe (config.py) · "
+                    "run_recipe (pipeline.py) · Predictor.load (serve/predictor.py)"
                 ],
             ),
             (
                 "当前边界" if zh else "v0.1.0 Scope",
                 [
-                    "Transformers + Predictor 本地推理；暂不含 vLLM / SGLang 导出、断点续训、身份认证或生产运维设施。"
+                    "Transformers + Predictor 本地推理；"
+                    "暂不含 vLLM / SGLang 导出、断点续训、身份认证或生产运维设施。"
                     if zh
-                    else "Local Transformers + Predictor serving; excludes vLLM / SGLang export, resume-from-checkpoint, auth, or production ops."
+                    else "Local Transformers + Predictor serving; excludes vLLM / SGLang export, "
+                    "resume-from-checkpoint, auth, or production ops."
                 ],
             ),
         ],
-        "MetisCraft v0.1.0 · System & Artifact Lifecycle" if not zh else "MetisCraft v0.1.0 · 系统架构与产物治理图谱",
+        "MetisCraft v0.1.0 · System & Artifact Lifecycle"
+        if not zh
+        else "MetisCraft v0.1.0 · 系统架构与产物治理图谱",
         accent="OCHRE",
         rail=0.98,
     )
@@ -434,13 +462,17 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         M,
         14.0 - M,
         0.22,
-        "COOKBOOK · 真实案例走查与留出集核验" if zh else "COOKBOOK · WORKED DECISION & HELD-OUT AUDIT",
+        "COOKBOOK · 真实案例走查与留出集核验"
+        if zh
+        else "COOKBOOK · WORKED DECISION & HELD-OUT AUDIT",
         "一条客服消息如何穿过双任务打分、温度校准与基线审计"
         if zh
         else "From One Support Message to Dual Typed Decisions & Baseline Audit",
-        "演示消息为人工构造；右侧概率、温度与 3,080 条测试指标均来自实测产物 20261105-101057-30757bf7"
+        "演示消息为人工构造；右侧概率、温度与 3,080 条测试指标"
+        "均来自实测产物 20261105-101057-30757bf7"
         if zh
-        else "Demo text written for illustration; probabilities, temperatures & 3,080 test metrics recorded from run 20261105-101057-30757bf7",
+        else "Demo text written for illustration; probabilities, temperatures & "
+        "3,080 test metrics recorded from run 20261105-101057-30757bf7",
         right_tag="n = 3,080 留出测试" if zh else "n = 3,080 held-out",
         right_sub="Qwen3-0.6B-Base · LoRA r=16",
         accent="OCHRE",
@@ -484,16 +516,40 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         lx1,
         zy,
         "A 单条实测响应" if zh else "A RECORDED RESPONSE",
-        "同一条消息同时驱动两个独立具名判断" if zh else "One input message drives two named typed questions",
+        "同一条消息同时驱动两个独立具名判断"
+        if zh
+        else "One input message drives two named typed questions",
         accent="OCHRE",
         fill_h=zh_h,
     )
 
     # Left Input Card (custom structured card)
     ix, iy, iw, ih = lx0 + 0.16, zy + 0.54, 2.74, 2.98
-    c.rect(ix, iy, iw, ih, fc="CARD", ec="RULE", lw=0.9, r=0.04, group="case-in", name="case-in", z=2)
-    c.rect(ix + 0.015, iy + 0.04, 0.052, ih - 0.08, fc="COBALT", ec="none", lw=0, r=0.015, z=3, register=False)
-    c.text(ix + 0.15, iy + 0.22, "POST /v1/systemone", size=8.0, color="COBALT", bold=True, ha="left", register=False)
+    c.rect(
+        ix, iy, iw, ih, fc="CARD", ec="RULE", lw=0.9, r=0.04, group="case-in", name="case-in", z=2
+    )
+    c.rect(
+        ix + 0.015,
+        iy + 0.04,
+        0.052,
+        ih - 0.08,
+        fc="COBALT",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
+    c.text(
+        ix + 0.15,
+        iy + 0.22,
+        "POST /v1/systemone",
+        size=8.0,
+        color="COBALT",
+        bold=True,
+        ha="left",
+        register=False,
+    )
     c.pill(
         ix + 0.15,
         iy + 0.40,
@@ -512,11 +568,36 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         'not make."',
     ]
     for k, ql in enumerate(quote_lines):
-        c.text(ix + 0.16, iy + 0.88 + k * 0.21, ql, size=7.5, color="INK", bold=(k == 0), ha="left", register=False)
+        c.text(
+            ix + 0.16,
+            iy + 0.88 + k * 0.21,
+            ql,
+            size=7.5,
+            color="INK",
+            bold=(k == 0),
+            ha="left",
+            register=False,
+        )
     if zh:
-        c.text(ix + 0.16, iy + 1.76, "译：今早银行卡被盗，多了两笔陌生扣款。", size=7.0, color="MUTED", ha="left", register=False)
+        c.text(
+            ix + 0.16,
+            iy + 1.76,
+            "译：今早银行卡被盗，多了两笔陌生扣款。",
+            size=7.0,
+            color="MUTED",
+            ha="left",
+            register=False,
+        )
     else:
-        c.text(ix + 0.16, iy + 1.76, "state field (verbatim English prompt)", size=7.0, color="MUTED", ha="left", register=False)
+        c.text(
+            ix + 0.16,
+            iy + 1.76,
+            "state field (verbatim English prompt)",
+            size=7.0,
+            color="MUTED",
+            ha="left",
+            register=False,
+        )
     c.hrule(ix + 0.15, ix + iw - 0.15, iy + 1.98, color="RULE", lw=0.75, z=3)
     meta_lines = (
         [
@@ -534,7 +615,15 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         ]
     )
     for k, ml in enumerate(meta_lines):
-        c.text(ix + 0.16, iy + 2.18 + k * 0.20, ml, size=7.0, color="GRAPHITE", ha="left", register=False)
+        c.text(
+            ix + 0.16,
+            iy + 2.18 + k * 0.20,
+            ml,
+            size=7.0,
+            color="GRAPHITE",
+            ha="left",
+            register=False,
+        )
 
     # Bottom-left badge card (4-type summary note)
     c.card(
@@ -543,13 +632,9 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         iw,
         0.64,
         "关键区别：耦合 vs 独立" if zh else "Key: Coupled vs Independent",
-        (
-            "queue 共享 6 项分母；urgent 独立打分",
-        )
+        ("queue 共享 6 项分母；urgent 独立打分",)
         if zh
-        else (
-            "queue shares 6-way denom; urgent is solo",
-        ),
+        else ("queue shares 6-way denom; urgent is solo",),
         accent="PLUM",
         style="tint",
         tsize=7.6,
@@ -560,12 +645,37 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
     # Right side of Zone A: Lane 1 (queue choice) + Lane 2 (urgent noul)
     qx, qw = ix + iw + 0.44, (lx1 - 0.16) - (ix + iw + 0.44)
     qy, qh = zy + 0.54, 2.34
-    c.rect(qx, qy, qw, qh, fc="CARD", ec="OCHRE", lw=1.25, r=0.04, group="lane-queue", name="lane-queue", z=2)
-    c.rect(qx + 0.015, qy + 0.04, 0.052, qh - 0.08, fc="OCHRE", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        qx,
+        qy,
+        qw,
+        qh,
+        fc="CARD",
+        ec="OCHRE",
+        lw=1.25,
+        r=0.04,
+        group="lane-queue",
+        name="lane-queue",
+        z=2,
+    )
+    c.rect(
+        qx + 0.015,
+        qy + 0.04,
+        0.052,
+        qh - 0.08,
+        fc="OCHRE",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         qx + 0.16,
         qy + 0.21,
-        "queue · choice（6 个客服队列耦合 softmax）" if zh else "queue · choice (6-queue coupled softmax)",
+        "queue · choice（6 个客服队列耦合 softmax）"
+        if zh
+        else "queue · choice (6-queue coupled softmax)",
         size=8.0,
         color="INK",
         bold=True,
@@ -593,15 +703,49 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
     bar_x, bar_w = qx + 1.56, qw - 2.66
     for idx, (qid, qcnt, frac, val, col, hi) in enumerate(queues):
         ry = qy + 0.50 + idx * 0.265
-        c.text(qx + 0.18, ry, qid, size=7.4, color="OCHRE" if hi else "INK", bold=hi, ha="left", mono=True, register=False)
+        c.text(
+            qx + 0.18,
+            ry,
+            qid,
+            size=7.4,
+            color="OCHRE" if hi else "INK",
+            bold=hi,
+            ha="left",
+            mono=True,
+            register=False,
+        )
         c.text(qx + 1.46, ry, qcnt, size=6.95, color="MUTED", ha="right", register=False)
         if frac > 0:
             c.hbar(bar_x, ry - 0.065, bar_w, 0.13, frac, color=col)
         else:
-            # 极小概率（< 1e-6）仅画空白轨道 + 极细左端点，避免夸大比例 / Avoid visually exaggerating <1e-6 probs
-            c.rect(bar_x, ry - 0.065, bar_w, 0.13, fc="TRACK", ec="none", lw=0, r=0.022, z=3, register=False)
-            c.rect(bar_x, ry - 0.065, 0.025, 0.13, fc=col, ec="none", lw=0, r=0.01, z=4, register=False)
-        c.text(qx + qw - 0.14, ry, val, size=7.2, color="OCHRE" if hi else "GRAPHITE", bold=hi, ha="right", mono=True, register=False)
+            # 极小概率（< 1e-6）仅画空白轨道 + 极细左端点，避免夸大比例
+            # Avoid visually exaggerating probabilities below 1e-6.
+            c.rect(
+                bar_x,
+                ry - 0.065,
+                bar_w,
+                0.13,
+                fc="TRACK",
+                ec="none",
+                lw=0,
+                r=0.022,
+                z=3,
+                register=False,
+            )
+            c.rect(
+                bar_x, ry - 0.065, 0.025, 0.13, fc=col, ec="none", lw=0, r=0.01, z=4, register=False
+            )
+        c.text(
+            qx + qw - 0.14,
+            ry,
+            val,
+            size=7.2,
+            color="OCHRE" if hi else "GRAPHITE",
+            bold=hi,
+            ha="right",
+            mono=True,
+            register=False,
+        )
     c.text(
         qx + 0.16,
         qy + qh - 0.16,
@@ -616,8 +760,31 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
 
     # Lane 2: urgent (noul)
     uy, uh = qy + qh + 0.16, 1.26
-    c.rect(qx, uy, qw, uh, fc="CARD", ec="RULE", lw=0.9, r=0.04, group="lane-urgent", name="lane-urgent", z=2)
-    c.rect(qx + 0.015, uy + 0.04, 0.052, uh - 0.08, fc="SAGE", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        qx,
+        uy,
+        qw,
+        uh,
+        fc="CARD",
+        ec="RULE",
+        lw=0.9,
+        r=0.04,
+        group="lane-urgent",
+        name="lane-urgent",
+        z=2,
+    )
+    c.rect(
+        qx + 0.015,
+        uy + 0.04,
+        0.052,
+        uh - 0.08,
+        fc="SAGE",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         qx + 0.16,
         uy + 0.21,
@@ -649,10 +816,38 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         ha="left",
         register=False,
     )
-    c.text(qx + 0.18, uy + 0.78, "P(yes)", size=7.4, color="SAGE", bold=True, ha="left", mono=True, register=False)
-    c.text(qx + 1.46, uy + 0.78, "10/77 意图" if zh else "10/77 intents", size=6.95, color="MUTED", ha="right", register=False)
+    c.text(
+        qx + 0.18,
+        uy + 0.78,
+        "P(yes)",
+        size=7.4,
+        color="SAGE",
+        bold=True,
+        ha="left",
+        mono=True,
+        register=False,
+    )
+    c.text(
+        qx + 1.46,
+        uy + 0.78,
+        "10/77 意图" if zh else "10/77 intents",
+        size=6.95,
+        color="MUTED",
+        ha="right",
+        register=False,
+    )
     c.hbar(bar_x, uy + 0.715, bar_w, 0.13, 0.9999, color="SAGE")
-    c.text(qx + qw - 0.14, uy + 0.78, "0.99993142", size=7.2, color="SAGE", bold=True, ha="right", mono=True, register=False)
+    c.text(
+        qx + qw - 0.14,
+        uy + 0.78,
+        "0.99993142",
+        size=7.2,
+        color="SAGE",
+        bold=True,
+        ha="right",
+        mono=True,
+        register=False,
+    )
     c.text(
         qx + 0.16,
         uy + uh - 0.16,
@@ -693,8 +888,21 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
 
     # Card B1: Accuracy vs Prior bars
     b1y, b1h = zy + 0.54, 1.66
-    c.rect(ex, b1y, ew, b1h, fc="CARD", ec="RULE", lw=0.9, r=0.04, group="ev-acc", name="ev-acc", z=2)
-    c.rect(ex + 0.015, b1y + 0.04, 0.052, b1h - 0.08, fc="SAGE", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        ex, b1y, ew, b1h, fc="CARD", ec="RULE", lw=0.9, r=0.04, group="ev-acc", name="ev-acc", z=2
+    )
+    c.rect(
+        ex + 0.015,
+        b1y + 0.04,
+        0.052,
+        b1h - 0.08,
+        fc="SAGE",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         ex + 0.15,
         b1y + 0.21,
@@ -716,9 +924,27 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
     ab_x, ab_w = ex + 1.12, ew - 2.48
     for idx, (lbl, frac, val, col, hi) in enumerate(acc_rows):
         ry = b1y + 0.50 + idx * 0.28
-        c.text(ex + 0.16, ry, lbl, size=7.2, color="INK" if hi else "MUTED", bold=hi, ha="left", register=False)
+        c.text(
+            ex + 0.16,
+            ry,
+            lbl,
+            size=7.2,
+            color="INK" if hi else "MUTED",
+            bold=hi,
+            ha="left",
+            register=False,
+        )
         c.hbar(ab_x, ry - 0.065, ab_w, 0.13, frac, color=col)
-        c.text(ex + ew - 0.14, ry, val, size=7.1, color=col if hi else "MUTED", bold=hi, ha="right", register=False)
+        c.text(
+            ex + ew - 0.14,
+            ry,
+            val,
+            size=7.1,
+            color=col if hi else "MUTED",
+            bold=hi,
+            ha="right",
+            register=False,
+        )
 
     # Card B2: Calibration NLL & ECE drop
     b2y, b2h = b1y + b1h + 0.14, 1.06
@@ -727,7 +953,9 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
         b2y,
         ew,
         b2h,
-        "温度校准前 → 后（calib 拟合，test 实测）" if zh else "Before → After Temperature (fit calib, eval test)",
+        "温度校准前 → 后（calib 拟合，test 实测）"
+        if zh
+        else "Before → After Temperature (fit calib, eval test)",
         (
             "queue (T=1.50)：NLL 0.102 → 0.087  ·  ECE 0.010 → 0.006",
             "urgent (T=1.55)：NLL 0.065 → 0.049  ·  ECE 0.012 → 0.008",
@@ -779,15 +1007,18 @@ def draw_support_decision(lang: str, theme: str) -> AtlasCanvas:
             (
                 "实测溯源" if zh else "Provenance",
                 [
-                    "run 20261105-101057-30757bf7 · commit 85fd8ac · PolyAI/banking77@18469841 · 1×RTX 3090 · 2,242 steps (43 min)"
+                    "run 20261105-101057-30757bf7 · commit 85fd8ac · PolyAI/banking77@18469841 · "
+                    "1×RTX 3090 · 2,242 steps (43 min)"
                 ],
             ),
             (
                 "接口对照" if zh else "API Scope",
                 [
-                    "Python / Record 支持 noul · choice · score · multi_label；HTTP /v1/systemone 支持前三种，完整请求见 examples/support-request.json。"
+                    "Python / Record 支持 noul · choice · score · multi_label；"
+                    "HTTP /v1/systemone 支持前三种，完整请求见 examples/support-request.json。"
                     if zh
-                    else "Python / Record supports noul, choice, score, multi_label; HTTP /v1/systemone supports the first three (see examples/support-request.json)."
+                    else "Python / Record supports noul, choice, score, multi_label; HTTP "
+                    "/v1/systemone supports the first three (see examples/support-request.json)."
                 ],
             ),
         ],
@@ -820,7 +1051,8 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
         else "Tev1-4B Reproduction Audit: 8-Source Data, 54 Disagreements & Caveats",
         "两项预注册准确率标准均达标；同时保留推理协议差异、单种子限制与政策迁移集 NLL 恶化反例"
         if zh
-        else "Both predeclared accuracy criteria passed; protocol differences, single-seed limits & transfer NLL jump retained",
+        else "Both predeclared accuracy criteria passed; protocol differences, "
+        "single-seed limits & transfer NLL jump retained",
         right_tag="87.3% / 99.33% 达标" if zh else "87.3% / 99.33% PASS",
         right_sub="run 20261106-183017-f4cb8155",
         accent="COBALT",
@@ -871,12 +1103,37 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     )
     d1x, d1w = c1_x0 + 0.14, (c1_x1 - c1_x0) - 0.28
     d1y, d1h = zy + 0.54, 2.74
-    c.rect(d1x, d1y, d1w, d1h, fc="CARD", ec="RULE", lw=0.85, r=0.04, group="data-mix", name="data-mix", z=2)
-    c.rect(d1x + 0.015, d1y + 0.04, 0.052, d1h - 0.08, fc="COBALT", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        d1x,
+        d1y,
+        d1w,
+        d1h,
+        fc="CARD",
+        ec="RULE",
+        lw=0.85,
+        r=0.04,
+        group="data-mix",
+        name="data-mix",
+        z=2,
+    )
+    c.rect(
+        d1x + 0.015,
+        d1y + 0.04,
+        0.052,
+        d1h - 0.08,
+        fc="COBALT",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         d1x + 0.15,
         d1y + 0.20,
-        "8 个训练来源（16.93M token · 最长 1,526）" if zh else "8 Training Sources (16.93M tok · max 1,526)",
+        "8 个训练来源（16.93M token · 最长 1,526）"
+        if zh
+        else "8 Training Sources (16.93M tok · max 1,526)",
         size=7.6,
         color="INK",
         bold=True,
@@ -898,7 +1155,17 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
         ry = d1y + 0.47 + idx * 0.255
         c.text(d1x + 0.16, ry, sname, size=7.0, color="GRAPHITE", ha="left", register=False)
         c.hbar(sb_x, ry - 0.06, sb_w, 0.12, cnt / 13500.0, color=col)
-        c.text(d1x + d1w - 0.12, ry, f"{cnt:,}", size=7.0, color="INK", bold=(idx == 0), ha="right", mono=True, register=False)
+        c.text(
+            d1x + d1w - 0.12,
+            ry,
+            f"{cnt:,}",
+            size=7.0,
+            color="INK",
+            bold=(idx == 0),
+            ha="right",
+            mono=True,
+            register=False,
+        )
     c.text(
         d1x + 0.15,
         d1y + d1h - 0.14,
@@ -948,8 +1215,31 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
 
     # Top accuracy comparison card
     a2y, a2h = zy + 0.54, 1.54
-    c.rect(m2x, a2y, m2w, a2h, fc="CARD", ec="RULE", lw=0.85, r=0.04, group="tev-acc", name="tev-acc", z=2)
-    c.rect(m2x + 0.015, a2y + 0.04, 0.052, a2h - 0.08, fc="SAGE", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        m2x,
+        a2y,
+        m2w,
+        a2h,
+        fc="CARD",
+        ec="RULE",
+        lw=0.85,
+        r=0.04,
+        group="tev-acc",
+        name="tev-acc",
+        z=2,
+    )
+    c.rect(
+        m2x + 0.015,
+        a2y + 0.04,
+        0.052,
+        a2h - 0.08,
+        fc="SAGE",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         m2x + 0.15,
         a2y + 0.20,
@@ -971,9 +1261,27 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     tb_x, tb_w = m2x + 1.20, m2w - 2.66
     for idx, (lbl, frac, val, col, hi) in enumerate(acc_items):
         ry = a2y + 0.47 + idx * 0.255
-        c.text(m2x + 0.16, ry, lbl, size=7.1, color="INK" if hi else "GRAPHITE", bold=hi, ha="left", register=False)
+        c.text(
+            m2x + 0.16,
+            ry,
+            lbl,
+            size=7.1,
+            color="INK" if hi else "GRAPHITE",
+            bold=hi,
+            ha="left",
+            register=False,
+        )
         c.hbar(tb_x, ry - 0.058, tb_w, 0.116, frac, color=col)
-        c.text(m2x + m2w - 0.12, ry, val, size=7.0, color=col if hi else "GRAPHITE", bold=hi, ha="right", register=False)
+        c.text(
+            m2x + m2w - 0.12,
+            ry,
+            val,
+            size=7.0,
+            color=col if hi else "GRAPHITE",
+            bold=hi,
+            ha="right",
+            register=False,
+        )
 
     # Bottom paired agreement orthogonal tree (inside Col 2)
     ty0 = a2y + a2h + 0.14
@@ -1033,8 +1341,31 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     )
     # Branch 2: 54 Different Letters (with 3-segment proportional strip!)
     d_y, d_h = ty0 + 1.04, 1.16
-    c.rect(br_x, d_y, br_w, d_h, fc="CARD", ec="OCHRE", lw=1.2, r=0.04, group="ag-diff", name="ag-diff", z=2)
-    c.rect(br_x + 0.015, d_y + 0.04, 0.052, d_h - 0.08, fc="OCHRE", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        br_x,
+        d_y,
+        br_w,
+        d_h,
+        fc="CARD",
+        ec="OCHRE",
+        lw=1.2,
+        r=0.04,
+        group="ag-diff",
+        name="ag-diff",
+        z=2,
+    )
+    c.rect(
+        br_x + 0.015,
+        d_y + 0.04,
+        0.052,
+        d_h - 0.08,
+        fc="OCHRE",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         br_x + 0.15,
         d_y + 0.20,
@@ -1053,9 +1384,36 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     c.rect(sx, sy, w_up - 0.015, sh, fc="COBALT", ec="none", lw=0, r=0.02, z=4, register=False)
     c.rect(sx + w_up, sy, w_re - 0.015, sh, fc="SAGE", ec="none", lw=0, r=0.02, z=4, register=False)
     c.rect(sx + w_up + w_re, sy, w_bo, sh, fc="MUTED", ec="none", lw=0, r=0.02, z=4, register=False)
-    c.text(sx + w_up / 2, sy + sh / 2, "28", size=7.0, color="BADGE_INK", bold=True, register=False, zorder=11)
-    c.text(sx + w_up + w_re / 2, sy + sh / 2, "21", size=7.0, color="BADGE_INK", bold=True, register=False, zorder=11)
-    c.text(sx + w_up + w_re + w_bo / 2, sy + sh / 2, "5", size=6.9, color="BADGE_INK", bold=True, register=False, zorder=11)
+    c.text(
+        sx + w_up / 2,
+        sy + sh / 2,
+        "28",
+        size=7.0,
+        color="BADGE_INK",
+        bold=True,
+        register=False,
+        zorder=11,
+    )
+    c.text(
+        sx + w_up + w_re / 2,
+        sy + sh / 2,
+        "21",
+        size=7.0,
+        color="BADGE_INK",
+        bold=True,
+        register=False,
+        zorder=11,
+    )
+    c.text(
+        sx + w_up + w_re + w_bo / 2,
+        sy + sh / 2,
+        "5",
+        size=6.9,
+        color="BADGE_INK",
+        bold=True,
+        register=False,
+        zorder=11,
+    )
     c.text(
         br_x + 0.15,
         d_y + 0.72,
@@ -1070,7 +1428,9 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     c.text(
         br_x + 0.15,
         d_y + 0.96,
-        "28 − 21 = 7（即主集 880 与 873 的净差）" if zh else "28 − 21 = 7 (exact 880 vs 873 accuracy gap)",
+        "28 − 21 = 7（即主集 880 与 873 的净差）"
+        if zh
+        else "28 − 21 = 7 (exact 880 vs 873 accuracy gap)",
         size=7.2,
         color="OCHRE",
         bold=True,
@@ -1136,8 +1496,31 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
 
     # Calibration Caveat visual bar card
     cy3, ch3 = zy + 2.46, 1.96
-    c.rect(p3x, cy3, p3w, ch3, fc=c.tint("CRIMSON", 10), ec=c.border("CRIMSON", 48), lw=1.0, r=0.04, group="cal-caveat", name="cal-caveat", z=2)
-    c.rect(p3x + 0.015, cy3 + 0.04, 0.052, ch3 - 0.08, fc="CRIMSON", ec="none", lw=0, r=0.015, z=3, register=False)
+    c.rect(
+        p3x,
+        cy3,
+        p3w,
+        ch3,
+        fc=c.tint("CRIMSON", 10),
+        ec=c.border("CRIMSON", 48),
+        lw=1.0,
+        r=0.04,
+        group="cal-caveat",
+        name="cal-caveat",
+        z=2,
+    )
+    c.rect(
+        p3x + 0.015,
+        cy3 + 0.04,
+        0.052,
+        ch3 - 0.08,
+        fc="CRIMSON",
+        ec="none",
+        lw=0,
+        r=0.015,
+        z=3,
+        register=False,
+    )
     c.text(
         p3x + 0.15,
         cy3 + 0.21,
@@ -1158,13 +1541,33 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
     nb_x, nb_w = p3x + 1.08, p3w - 2.16
     for idx, (lbl, val_num, val_str, col) in enumerate(nll_rows):
         ry = cy3 + 0.49 + idx * 0.245
-        c.text(p3x + 0.15, ry, lbl, size=6.95, color="INK" if col == "CRIMSON" else "GRAPHITE", bold=(col == "CRIMSON"), ha="left", register=False)
+        c.text(
+            p3x + 0.15,
+            ry,
+            lbl,
+            size=6.95,
+            color="INK" if col == "CRIMSON" else "GRAPHITE",
+            bold=(col == "CRIMSON"),
+            ha="left",
+            register=False,
+        )
         c.hbar(nb_x, ry - 0.055, nb_w, 0.11, val_num / 0.48, color=col)
-        c.text(p3x + p3w - 0.12, ry, val_str, size=6.95, color=col, bold=(col == "CRIMSON"), ha="right", register=False)
+        c.text(
+            p3x + p3w - 0.12,
+            ry,
+            val_str,
+            size=6.95,
+            color=col,
+            bold=(col == "CRIMSON"),
+            ha="right",
+            register=False,
+        )
     c.text(
         p3x + 0.15,
         cy3 + ch3 - 0.16,
-        "分布迁移下校准可能变差，原因仍待查。" if zh else "Calibration can degrade under shift; cause TBD.",
+        "分布迁移下校准可能变差，原因仍待查。"
+        if zh
+        else "Calibration can degrade under shift; cause TBD.",
         size=7.0,
         color="CRIMSON",
         bold=True,
@@ -1181,19 +1584,24 @@ def draw_tev1_evidence(lang: str, theme: str) -> AtlasCanvas:
             (
                 "运行身份" if zh else "Run Record",
                 [
-                    "run 20261106-183017-f4cb8155 · Qwen/Qwen3.5-4B@851bf6e8 · togethercomputer/tev1@1dde778 · 1×RTX 3090 · 1,052 steps (6h 17m)"
+                    "run 20261106-183017-f4cb8155 · Qwen/Qwen3.5-4B@851bf6e8 · "
+                    "togethercomputer/tev1@1dde778 · 1×RTX 3090 · 1,052 steps (6h 17m)"
                 ],
             ),
             (
                 "结论边界" if zh else "Boundaries",
                 [
-                    "支持「同批公开开发题达到预定准确率、逐题行为接近」；不证明权重等同或未见任务泛化（上游 v2 终测未使用）。"
+                    "支持「同批公开开发题达到预定准确率、逐题行为接近」；"
+                    "不证明权重等同或未见任务泛化（上游 v2 终测未使用）。"
                     if zh
-                    else "Supports predeclared accuracy parity on matched public dev questions; does not imply identical weights or unseen generalization (v2 final unused)."
+                    else "Supports predeclared accuracy parity on matched public dev questions; "
+                    "does not imply identical weights or unseen generalization (v2 final unused)."
                 ],
             ),
         ],
-        "MetisCraft Tev1-4B · 复现实证与边界审计图" if zh else "MetisCraft Tev1-4B · Reproduction Evidence Audit",
+        "MetisCraft Tev1-4B · 复现实证与边界审计图"
+        if zh
+        else "MetisCraft Tev1-4B · Reproduction Evidence Audit",
         accent="COBALT",
         rail=0.98,
     )
@@ -1209,7 +1617,12 @@ PLATES = [
 
 def main():
     parser = argparse.ArgumentParser(description="Render MetisCraft non-tensor atlas SVGs.")
-    parser.add_argument("--preview-dir", type=Path, default=None, help="Optional directory to also save PNG previews.")
+    parser.add_argument(
+        "--preview-dir",
+        type=Path,
+        default=None,
+        help="Optional directory to also save PNG previews.",
+    )
     args = parser.parse_args()
 
     for slug, fn in PLATES:
