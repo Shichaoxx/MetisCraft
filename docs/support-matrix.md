@@ -2,7 +2,7 @@
 
 [逐项目模型架构图谱](zh/tensor-analysis/architectures.md)：按固定版本核对 token 组织、主干配置、读出矩阵与证据范围。
 
-本页区分外部项目能力、MetisCraft 实现范围和实际复现证据。固定版本材料主要核对于 2026-11-03 至 05；JevAny 与框架定位补充核对于 2026-11-07。它是有日期的研究快照，不代表外部项目当前全部能力。未运行第三方工具包，不把文档阅读视为复现。
+固定版本材料主要核对于 2026-11-03 至 05，JevAny 与框架定位补充核对于 2026-11-07。2026-11-29 新增了三种读出的成对实验，并单独记录了第三方发布权重的运行。[成对实验](../recipes/banking77_jevlike/README.md)
 
 统一决策工具包已经存在，包括 JevAny 和 ms-swift 的决策能力。MetisCraft 定位是连接自有数据、训练、校准、评测与服务的 JevLike 工具包；价值通过可核查配方与实际使用路径体现，不宣称首个或唯一。
 
@@ -33,10 +33,10 @@
 | [Tev1][gh-tev1] / [4B weights][hf-tev1] | Qwen3.5-4B + 原 LM head，LoRA SFT；代码 MIT，权重卡未声明许可 | [架构与复现](reproductions/tev1.md)：4B 预定准确率达标；同题逐题核对完成，历史托管训练未恢复 |
 | [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | 答案 token；代码／权重 Apache-2.0 | 同类读出可重训，未复现；合成训练池是否完整公开未核实 |
 | [Hmm][gh-hmm] / [weights][hf-hmm] | 答案 token；代码 MIT，权重 Apache-2.0 | 未复现；仓库不含合成数据与逐题结果 |
-| [JevForge][gh-jevforge] / [weights][hf-jevforge] | 独立候选标量头；代码仅一行 MIT 声明，权重 Apache-2.0 | 对应 pairs 机制；未导入检查点，未复现其 RL 或榜单协议 |
-| [Kev][gh-kev] / [weights][hf-kev] | pointer；代码／权重 Apache-2.0 | 机制对照，未实现该头或第三方检查点加载 |
+| [JevForge][gh-jevforge] / [weights][hf-jevforge] | 独立候选标量头，代码有 MIT 声明，权重 Apache-2.0 | MetisCraft 的 JevForge 格式与标量 pairs 配方已用于文本选择题，并跑了发布的 0.8B 权重。 |
+| [Kev][gh-kev] / [weights][hf-kev] | pointer，代码与权重 Apache-2.0 | MetisCraft 实现单题指针读出。成对评测也运行了作者发布的 Kev-0.6B。 |
 | [Clef][hf-clef] | 联合 schema；权重 Apache-2.0 | 机制对照；未实现，训练数据／历史配置未核实 |
-| [d3][hf-d3] / [d3-ultra][hf-d3ultra] | 固定槽位；Apache-2.0，含非因果注意力要求 | 不由当前两个读出直接支持；不能直接加载其权重 |
+| [d3][hf-d3] / [d3-ultra][hf-d3ultra] | 固定槽位，Apache-2.0，含非因果注意力要求 | 架构来源对照 |
 | [mammoth-1][hf-mammoth] | readout.json 声明 slot_lm、256 槽；MIT | 固定源码核对 slot_lm 与块内双向 full-attention；实际训练历史、6.21M 数据、72×GB300 为作者报告，未复现 |
 | [ms-swift][gh-msswift] | 决策训练／推理／温度校准；Apache-2.0 | 已有框架能力；MetisCraft 未接入其头格式或后端 |
 | [Unsloth][gh-unsloth] | 决策模型接口；仓库 Apache-2.0，所核 decision.py 为 AGPL-3.0-only | 只作来源对照，未运行或复制决策实现 |
@@ -47,7 +47,7 @@
 
 ## 实现与复现的含义
 
-当前包实现答案 token，以及默认 scalar-list／可选 scalar-pairs。其余机制见[七类读出对照](zh/tensor-analysis/readout-comparison.md)，不能据此推断检查点兼容。Predictor 只加载 MetisCraft 产物；没有第三方检查点转换，也不导出 vLLM、SGLang 或 llama.cpp 格式。
+当前源码支持答案 token、scalar-list、scalar-pairs 和文本选择题的单题指针读出。Predictor 加载 MetisCraft 产物。成对评测通过作者的加载器运行发布权重。[七类读出对照](zh/tensor-analysis/readout-comparison.md) · [成对评测](../recipes/banking77_jevlike/README.md)
 
 “可训练同类模型”表示读出和题型能表达该任务，不表示恢复相同模型。原版规模、数据、答案空间、提示与优化协议不同，数字不能直接横比。
 

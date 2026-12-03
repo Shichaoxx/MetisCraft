@@ -91,7 +91,7 @@ MetisCraft `0.1.0` 的 HTTP `confidence` 为最大选项／等级概率；TypeSa
 
 ## 适用边界与阅读路线
 
-MetisCraft 实现两个读出家族、三条执行路径：答案 token、标量 `list` 和标量 `pairs`。[七类读出对照](readout-comparison.md)还解释生态中的其他机制；图示不表示工具包已经实现这些机制。
+MetisCraft 实现答案 token、标量 `list`、标量 `pairs` 和文本选择题的单题指针读出。[七类读出对照](readout-comparison.md) · [成对评测与配方](../../../recipes/banking77_jevlike/README.md)
 
 - **五分钟讲解**：使用[导览](walkthrough.md)，复用本章图示与证据。
 - **理解实现**：[记号](notation.md) → [答案 token](answer-token.md) → [标量头](scalar-heads.md) → [训练与校准](training-calibration.md)。

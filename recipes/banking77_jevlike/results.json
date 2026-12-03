@@ -1,0 +1,705 @@
+{
+  "dataset": "banking77_jevlike@rev-18469841-pairs-v1",
+  "split_sha256": {
+    "test": "36ad70d8efebcf092dcd083c22bc38ba3091e857ad6921432490770a6f08f6c1",
+    "dev": "051e424fd91d757de68db458889516ac15e1e66823b08a3db8bc88fb92d73ac3",
+    "calib": "e3a6c46334462407fe8aa06c91542cf5ce39c7075da4eb01dfd1b7bf878b1688",
+    "train": "a967b333d45cac5b2b8cb307c2816a60dd17d42972867ffaa9073d4c5c1894e0"
+  },
+  "models": {
+    "tev1": {
+      "predictions_sha256": "0d284a62d1f524fe19a1f3fc7bf7a814158b0b9fd6158bef22c86860fd27cdd4",
+      "run": "20261129-071911-a89c5f63",
+      "artifact_sha256": "93a6316b8bc5eb855ec44e978f0f138e029008f98557cd25baf56a57aadb36c3",
+      "recipe_sha256": "a89c5f632c52a002bc24ab04b8ca330283bc3e279fd030cb60dc219b8c3f19c4",
+      "base_identity_sha256": "7385fe217c56cb47aca8d2c456d18f924a9591c17066ec70cc374b377e874148",
+      "train_updates": 144,
+      "temperatures": {
+        "*|choice": 1.5873024092775259,
+        "banking77_jevlike|choice": 1.5873024092775259
+      },
+      "messages": 959,
+      "all_variants_correct": 787,
+      "variants": {
+        "original": {
+          "correct": 922,
+          "tied_best_score": 2,
+          "accuracy": 0.9614181438998958,
+          "nll": 0.13140908538692914,
+          "ece": 0.02587399407139082,
+          "calibrated_nll": 0.10984097665089557,
+          "calibrated_ece": 0.015314005411954618
+        },
+        "reordered": {
+          "correct": 916,
+          "tied_best_score": 3,
+          "accuracy": 0.9551616266944735,
+          "nll": 0.14260837615320548,
+          "ece": 0.0289076429106756,
+          "calibrated_nll": 0.11792784830370735,
+          "calibrated_ece": 0.014207172065201314
+        },
+        "new_distractors": {
+          "correct": 923,
+          "tied_best_score": 2,
+          "accuracy": 0.9624608967674662,
+          "nll": 0.15899842332678565,
+          "ece": 0.023224329415112942,
+          "calibrated_nll": 0.12852023629246329,
+          "calibrated_ece": 0.011172260613771882
+        },
+        "expanded": {
+          "correct": 890,
+          "tied_best_score": 2,
+          "accuracy": 0.9280500521376434,
+          "nll": 0.29007431478978835,
+          "ece": 0.04303320112097295,
+          "calibrated_nll": 0.24024799740094688,
+          "calibrated_ece": 0.014873052534250404
+        },
+        "paraphrased": {
+          "correct": 833,
+          "tied_best_score": 6,
+          "accuracy": 0.8686131386861314,
+          "nll": 0.43078438435738253,
+          "ece": 0.06997920825602016,
+          "calibrated_nll": 0.3589909232573727,
+          "calibrated_ece": 0.031579935013557575
+        },
+        "criteria_swapped": {
+          "correct": 917,
+          "tied_best_score": 1,
+          "accuracy": 0.9562043795620438,
+          "nll": 0.13882250625015014,
+          "ece": 0.02840823807830703,
+          "calibrated_nll": 0.11455515940542906,
+          "calibrated_ece": 0.021364802047416948
+        }
+      },
+      "paired_with_original": {
+        "reordered": {
+          "both_correct": 910,
+          "original_only_correct": 12,
+          "variant_only_correct": 6,
+          "both_wrong": 31,
+          "decision_changed": 20,
+          "shared_logit_abs_delta_p95": 4.8125,
+          "shared_logit_abs_delta_max": 10.125
+        },
+        "new_distractors": {
+          "both_correct": 902,
+          "original_only_correct": 20,
+          "variant_only_correct": 21,
+          "both_wrong": 16,
+          "decision_changed": 57,
+          "shared_logit_abs_delta_p95": 2.625,
+          "shared_logit_abs_delta_max": 7.875
+        },
+        "expanded": {
+          "both_correct": 890,
+          "original_only_correct": 32,
+          "variant_only_correct": 0,
+          "both_wrong": 37,
+          "decision_changed": 45,
+          "shared_logit_abs_delta_p95": 3.375,
+          "shared_logit_abs_delta_max": 8.25
+        },
+        "paraphrased": {
+          "both_correct": 825,
+          "original_only_correct": 97,
+          "variant_only_correct": 8,
+          "both_wrong": 29,
+          "decision_changed": 113
+        },
+        "criteria_swapped": {
+          "both_correct": 912,
+          "original_only_correct": 10,
+          "variant_only_correct": 5,
+          "both_wrong": 32,
+          "decision_changed": 931
+        }
+      },
+      "environment": {
+        "python": "3.11.18",
+        "torch": "2.8.0+cu128",
+        "transformers": "5.24.1",
+        "peft": "0.22.0",
+        "devices": [
+          "NVIDIA GeForce RTX 3090"
+        ]
+      },
+      "git": {
+        "commit": "9dc3d274aae93d7a48ad7ef8bec08be4fbccdea2",
+        "dirty": true
+      }
+    },
+    "jevforge": {
+      "predictions_sha256": "ad4624f18018473e90d863bfecde1f8a5a8bc6cf379678b76cdba4060b55c958",
+      "run": "20261129-073207-b2898b0f",
+      "artifact_sha256": "d2431a97cdb1f9047427854382381d7880b4a37f61fc5c0242c56ee6c1de4ca2",
+      "recipe_sha256": "b2898b0f1b7168567aec365cdc600967f4ff4d46219e9e6bdb4864ef88049dd8",
+      "base_identity_sha256": "7385fe217c56cb47aca8d2c456d18f924a9591c17066ec70cc374b377e874148",
+      "train_updates": 144,
+      "temperatures": {
+        "*|choice": 2.0446473133985927,
+        "banking77_jevlike|choice": 2.0446473133985927
+      },
+      "messages": 959,
+      "all_variants_correct": 752,
+      "variants": {
+        "original": {
+          "correct": 926,
+          "tied_best_score": 2,
+          "accuracy": 0.9655891553701773,
+          "nll": 0.12913731134577094,
+          "ece": 0.021637156832251543,
+          "calibrated_nll": 0.10952436640141675,
+          "calibrated_ece": 0.01827769194815084
+        },
+        "reordered": {
+          "correct": 925,
+          "tied_best_score": 2,
+          "accuracy": 0.9645464025026069,
+          "nll": 0.12913731134577092,
+          "ece": 0.02171680271382897,
+          "calibrated_nll": 0.10952436640141675,
+          "calibrated_ece": 0.019320444815721215
+        },
+        "new_distractors": {
+          "correct": 920,
+          "tied_best_score": 1,
+          "accuracy": 0.959332638164755,
+          "nll": 0.14355368199309074,
+          "ece": 0.024869104341184944,
+          "calibrated_nll": 0.11778997649931468,
+          "calibrated_ece": 0.013644290494366329
+        },
+        "expanded": {
+          "correct": 903,
+          "tied_best_score": 1,
+          "accuracy": 0.9416058394160584,
+          "nll": 0.2239777229481341,
+          "ece": 0.036854909330270746,
+          "calibrated_nll": 0.1901652152741092,
+          "calibrated_ece": 0.03434581186841708
+        },
+        "paraphrased": {
+          "correct": 785,
+          "tied_best_score": 7,
+          "accuracy": 0.8185610010427529,
+          "nll": 0.7449937350815922,
+          "ece": 0.12087426405428982,
+          "calibrated_nll": 0.5083513548191952,
+          "calibrated_ece": 0.05461380962358388
+        },
+        "criteria_swapped": {
+          "correct": 926,
+          "tied_best_score": 0,
+          "accuracy": 0.9655891553701773,
+          "nll": 0.127970858206091,
+          "ece": 0.019666152305300846,
+          "calibrated_nll": 0.10862832649348933,
+          "calibrated_ece": 0.018028755062553692
+        }
+      },
+      "paired_with_original": {
+        "reordered": {
+          "both_correct": 925,
+          "original_only_correct": 1,
+          "variant_only_correct": 0,
+          "both_wrong": 33,
+          "decision_changed": 1,
+          "shared_logit_abs_delta_p95": 0.0,
+          "shared_logit_abs_delta_max": 0.0
+        },
+        "new_distractors": {
+          "both_correct": 899,
+          "original_only_correct": 27,
+          "variant_only_correct": 21,
+          "both_wrong": 12,
+          "decision_changed": 60,
+          "shared_logit_abs_delta_p95": 0.15172729492187467,
+          "shared_logit_abs_delta_max": 0.59375
+        },
+        "expanded": {
+          "both_correct": 903,
+          "original_only_correct": 23,
+          "variant_only_correct": 0,
+          "both_wrong": 33,
+          "decision_changed": 30,
+          "shared_logit_abs_delta_p95": 0.125,
+          "shared_logit_abs_delta_max": 0.59375
+        },
+        "paraphrased": {
+          "both_correct": 773,
+          "original_only_correct": 153,
+          "variant_only_correct": 12,
+          "both_wrong": 21,
+          "decision_changed": 170
+        },
+        "criteria_swapped": {
+          "both_correct": 925,
+          "original_only_correct": 1,
+          "variant_only_correct": 1,
+          "both_wrong": 32,
+          "decision_changed": 937
+        }
+      },
+      "environment": {
+        "python": "3.11.18",
+        "torch": "2.8.0+cu128",
+        "transformers": "5.24.1",
+        "peft": "0.22.0",
+        "devices": [
+          "NVIDIA GeForce RTX 3090"
+        ]
+      },
+      "git": {
+        "commit": "9dc3d274aae93d7a48ad7ef8bec08be4fbccdea2",
+        "dirty": true
+      }
+    },
+    "kev": {
+      "predictions_sha256": "0f5419be4071bb005ce8d1d6719a55b29cfad3370fefa1210f285700f390c186",
+      "run": "20261129-072611-416494db",
+      "artifact_sha256": "0bd70005b4d597d53fc30a7e6e89342f3a51d9e00521be1a32e2a7539fe4f553",
+      "recipe_sha256": "416494dbffa65c3c001921a169777502bdf017ae1a0e1c0bbfe9999e62616042",
+      "base_identity_sha256": "7385fe217c56cb47aca8d2c456d18f924a9591c17066ec70cc374b377e874148",
+      "train_updates": 144,
+      "temperatures": {
+        "*|choice": 2.2292080850421168,
+        "banking77_jevlike|choice": 2.2292080850421168
+      },
+      "messages": 959,
+      "all_variants_correct": 752,
+      "variants": {
+        "original": {
+          "correct": 915,
+          "tied_best_score": 0,
+          "accuracy": 0.954118873826903,
+          "nll": 0.18309187985009273,
+          "ece": 0.03018919206006534,
+          "calibrated_nll": 0.1318019036834022,
+          "calibrated_ece": 0.011699424088999941
+        },
+        "reordered": {
+          "correct": 909,
+          "tied_best_score": 0,
+          "accuracy": 0.9478623566214807,
+          "nll": 0.21955597888889358,
+          "ece": 0.038192147625332816,
+          "calibrated_nll": 0.14636876851759034,
+          "calibrated_ece": 0.00981630323645916
+        },
+        "new_distractors": {
+          "correct": 909,
+          "tied_best_score": 0,
+          "accuracy": 0.9478623566214807,
+          "nll": 0.29073122645357763,
+          "ece": 0.04109840799618703,
+          "calibrated_nll": 0.174279772629379,
+          "calibrated_ece": 0.017204286741981236
+        },
+        "expanded": {
+          "correct": 875,
+          "tied_best_score": 0,
+          "accuracy": 0.9124087591240876,
+          "nll": 0.45536036919795947,
+          "ece": 0.06413441301072283,
+          "calibrated_nll": 0.28672765624729163,
+          "calibrated_ece": 0.024161835437446173
+        },
+        "paraphrased": {
+          "correct": 810,
+          "tied_best_score": 0,
+          "accuracy": 0.8446298227320125,
+          "nll": 0.6418147158203349,
+          "ece": 0.09935836313342776,
+          "calibrated_nll": 0.4210534291531478,
+          "calibrated_ece": 0.029622997544133056
+        },
+        "criteria_swapped": {
+          "correct": 918,
+          "tied_best_score": 0,
+          "accuracy": 0.9572471324296142,
+          "nll": 0.19355247682231624,
+          "ece": 0.027455150560454104,
+          "calibrated_nll": 0.13501300045183912,
+          "calibrated_ece": 0.007926628835041532
+        }
+      },
+      "paired_with_original": {
+        "reordered": {
+          "both_correct": 893,
+          "original_only_correct": 22,
+          "variant_only_correct": 16,
+          "both_wrong": 28,
+          "decision_changed": 39,
+          "shared_logit_abs_delta_p95": 4.9468772411346436,
+          "shared_logit_abs_delta_max": 12.034737586975098
+        },
+        "new_distractors": {
+          "both_correct": 880,
+          "original_only_correct": 35,
+          "variant_only_correct": 29,
+          "both_wrong": 15,
+          "decision_changed": 79,
+          "shared_logit_abs_delta_p95": 2.7040246963500976,
+          "shared_logit_abs_delta_max": 11.39769172668457
+        },
+        "expanded": {
+          "both_correct": 875,
+          "original_only_correct": 40,
+          "variant_only_correct": 0,
+          "both_wrong": 44,
+          "decision_changed": 51,
+          "shared_logit_abs_delta_p95": 0.9953612089157104,
+          "shared_logit_abs_delta_max": 2.8645858764648438
+        },
+        "paraphrased": {
+          "both_correct": 801,
+          "original_only_correct": 114,
+          "variant_only_correct": 9,
+          "both_wrong": 35,
+          "decision_changed": 133
+        },
+        "criteria_swapped": {
+          "both_correct": 903,
+          "original_only_correct": 12,
+          "variant_only_correct": 15,
+          "both_wrong": 29,
+          "decision_changed": 924
+        }
+      },
+      "environment": {
+        "python": "3.11.18",
+        "torch": "2.8.0+cu128",
+        "transformers": "5.24.1",
+        "peft": "0.22.0",
+        "devices": [
+          "NVIDIA GeForce RTX 3090"
+        ]
+      },
+      "git": {
+        "commit": "9dc3d274aae93d7a48ad7ef8bec08be4fbccdea2",
+        "dirty": true
+      }
+    },
+    "jevforge-released": {
+      "predictions_sha256": "ff2a0b98d03b1ee5c97f3462fbd185082f4d925386b4b17ad1ce6fc782c654f0",
+      "messages": 959,
+      "all_variants_correct": 524,
+      "variants": {
+        "original": {
+          "correct": 807,
+          "tied_best_score": 2,
+          "accuracy": 0.8415015641293013,
+          "nll": 0.4659225166355792,
+          "ece": 0.07665381708054314
+        },
+        "reordered": {
+          "correct": 806,
+          "tied_best_score": 2,
+          "accuracy": 0.8404588112617309,
+          "nll": 0.4659225166355792,
+          "ece": 0.07561106421297276
+        },
+        "new_distractors": {
+          "correct": 813,
+          "tied_best_score": 0,
+          "accuracy": 0.8477580813347236,
+          "nll": 0.4664234084180998,
+          "ece": 0.08306454962312729
+        },
+        "expanded": {
+          "correct": 755,
+          "tied_best_score": 2,
+          "accuracy": 0.7872784150156413,
+          "nll": 0.6936758806707737,
+          "ece": 0.11708484672239736
+        },
+        "paraphrased": {
+          "correct": 627,
+          "tied_best_score": 3,
+          "accuracy": 0.6538060479666319,
+          "nll": 0.8288259509398046,
+          "ece": 0.04690139988096956
+        },
+        "criteria_swapped": {
+          "correct": 804,
+          "tied_best_score": 3,
+          "accuracy": 0.8383733055265902,
+          "nll": 0.46564326955557955,
+          "ece": 0.0732212957229893
+        }
+      },
+      "paired_with_original": {
+        "reordered": {
+          "both_correct": 806,
+          "original_only_correct": 1,
+          "variant_only_correct": 0,
+          "both_wrong": 152,
+          "decision_changed": 1,
+          "shared_logit_abs_delta_p95": 0.0,
+          "shared_logit_abs_delta_max": 0.0
+        },
+        "new_distractors": {
+          "both_correct": 745,
+          "original_only_correct": 62,
+          "variant_only_correct": 68,
+          "both_wrong": 84,
+          "decision_changed": 214,
+          "shared_logit_abs_delta_p95": 0.015625,
+          "shared_logit_abs_delta_max": 0.046875
+        },
+        "expanded": {
+          "both_correct": 755,
+          "original_only_correct": 52,
+          "variant_only_correct": 0,
+          "both_wrong": 152,
+          "decision_changed": 96,
+          "shared_logit_abs_delta_p95": 0.015625,
+          "shared_logit_abs_delta_max": 0.078125
+        },
+        "paraphrased": {
+          "both_correct": 562,
+          "original_only_correct": 245,
+          "variant_only_correct": 65,
+          "both_wrong": 87,
+          "decision_changed": 347
+        },
+        "criteria_swapped": {
+          "both_correct": 797,
+          "original_only_correct": 10,
+          "variant_only_correct": 7,
+          "both_wrong": 145,
+          "decision_changed": 851
+        }
+      },
+      "release": {
+        "model": "AndeyTait/JevForge-0.8B",
+        "revision": "5ca7c0861a0d9b72629a7bc40130a8f154c4840f",
+        "source_commit": "039badbafc242b4f8105a59e27f789320efe6e9c",
+        "weights": {
+          "best.safetensors": "74753ad36736c454fac84e5b8d1616542ea93b504efdacab2c9c5d27fb789c52"
+        },
+        "upstream_files_sha256": {
+          "jevforge/encode.py": "7f9d94dcb1ae1676db0d8630cb07c6a2e2cb05d69d997e376598b85cc8066a83",
+          "jevforge/model.py": "7685d05e91b804d48591406123c88c2619ca7b6d353289e72b91b77173a2d50f",
+          "jevforge/predict.py": "5207553a4175a65e651dca3ecf4898889575ce3fd8c7e829cbf37a15aee6c38e",
+          "jevforge/schema.py": "8457257f5c3015fe35f1ae74ee25671178453ddc8ecf44734d10f31a69d70e8d"
+        },
+        "checked_prompt_rows": 24
+      },
+      "environment": {
+        "python": "3.11.18",
+        "torch": "2.8.0+cu128",
+        "transformers": "5.24.1",
+        "peft": "0.22.0",
+        "devices": [
+          "NVIDIA GeForce RTX 3090"
+        ]
+      }
+    },
+    "kev-released": {
+      "predictions_sha256": "0b6d064b59fcd26091f522ad1a642073fb1ba7323cb2ec3599cd3eec38415d68",
+      "messages": 959,
+      "all_variants_correct": 714,
+      "variants": {
+        "original": {
+          "correct": 890,
+          "tied_best_score": 0,
+          "accuracy": 0.9280500521376434,
+          "nll": 0.21555804645634957,
+          "ece": 0.019078655858405912
+        },
+        "reordered": {
+          "correct": 899,
+          "tied_best_score": 0,
+          "accuracy": 0.9374348279457768,
+          "nll": 0.21044535683228097,
+          "ece": 0.02293608225639567
+        },
+        "new_distractors": {
+          "correct": 896,
+          "tied_best_score": 0,
+          "accuracy": 0.9343065693430657,
+          "nll": 0.23182639545919076,
+          "ece": 0.026028620212362782
+        },
+        "expanded": {
+          "correct": 848,
+          "tied_best_score": 0,
+          "accuracy": 0.8842544316996872,
+          "nll": 0.39958237094699306,
+          "ece": 0.037343640338280845
+        },
+        "paraphrased": {
+          "correct": 779,
+          "tied_best_score": 0,
+          "accuracy": 0.8123044838373306,
+          "nll": 0.5584121463928009,
+          "ece": 0.05583329332491048
+        },
+        "criteria_swapped": {
+          "correct": 898,
+          "tied_best_score": 0,
+          "accuracy": 0.9363920750782064,
+          "nll": 0.2082858823949455,
+          "ece": 0.022017365265522237
+        }
+      },
+      "paired_with_original": {
+        "reordered": {
+          "both_correct": 879,
+          "original_only_correct": 11,
+          "variant_only_correct": 20,
+          "both_wrong": 49,
+          "decision_changed": 32,
+          "shared_logit_abs_delta_p95": 2.3950130715966225,
+          "shared_logit_abs_delta_max": 6.150279313325882
+        },
+        "new_distractors": {
+          "both_correct": 854,
+          "original_only_correct": 36,
+          "variant_only_correct": 42,
+          "both_wrong": 27,
+          "decision_changed": 105,
+          "shared_logit_abs_delta_p95": 1.8397369384765603,
+          "shared_logit_abs_delta_max": 4.35400390625
+        },
+        "expanded": {
+          "both_correct": 848,
+          "original_only_correct": 42,
+          "variant_only_correct": 0,
+          "both_wrong": 69,
+          "decision_changed": 59,
+          "shared_logit_abs_delta_p95": 0.41454777121543884,
+          "shared_logit_abs_delta_max": 1.0730657577514648
+        },
+        "paraphrased": {
+          "both_correct": 756,
+          "original_only_correct": 134,
+          "variant_only_correct": 23,
+          "both_wrong": 46,
+          "decision_changed": 166
+        },
+        "criteria_swapped": {
+          "both_correct": 875,
+          "original_only_correct": 15,
+          "variant_only_correct": 23,
+          "both_wrong": 46,
+          "decision_changed": 910
+        }
+      },
+      "release": {
+        "model": "jaredpalmer/kev-0.6b",
+        "revision": "dece6dba8d43f0f7ded45e9f5b9df12474d90843",
+        "source_commit": "37cb2f6155afec1054de2cc78dfd7c7dd24a956d",
+        "weights": {
+          "head.pt": "ce6cd9ffc54db41c179b65a33d60973dc8280c29e886218eb3ec07dc28d6f28b",
+          "adapter_model.safetensors": "deaab63b61f95d628503831e8b336e1c3e334b9a42d3530d979a5149b429c492"
+        },
+        "upstream_files_sha256": {
+          "kev/api.py": "cdb0602684d798ccd3fc2c86be622f2a8e7bcdeee64d07f95604c7d3fd4701ec",
+          "kev/model.py": "03f87dc4c081fa8dc1f31c192de8015ddb8213b235d5807b66aebd75b50cb407"
+        },
+        "checked_prompt_rows": 24
+      },
+      "environment": {
+        "python": "3.11.18",
+        "torch": "2.8.0+cu128",
+        "transformers": "5.24.1",
+        "peft": "0.22.0",
+        "devices": [
+          "NVIDIA GeForce RTX 3090"
+        ]
+      }
+    }
+  },
+  "date": "2026-11-29",
+  "seed": 42,
+  "split_rows": {
+    "train": 1152,
+    "calib": 165,
+    "dev": 204,
+    "test": 5754
+  },
+  "recipe_files_sha256": {
+    "prepare.py": "4d461848e5b5e8a3326c71ad1f7566d30a61ec70a6f29aa1292630e850863d11",
+    "compare.py": "ddf219bef4cdfda5f941cc982bd043f936da1a701dc8c914f6cbb7c67b8cf81d",
+    "run_released.py": "09136381f23d4fa681a1cf15afba6a705c78a1d2f24f23ccd13ebdfdee78a1c2",
+    "intents.yaml": "d039342b57515bbb7aacb96fbcd2fa376d7c521fe75bc1c2600aa4fad78639ad",
+    "tev1.yaml": "78b07b67026f3bf0773659bf9da3d01c822a84ad8b3791a8aa7806a3a1c31e6f",
+    "jevforge.yaml": "c43cbbfb503cb180d12df66e3c1fe6f02a1b6381f5814863d14da05a67a690d1",
+    "kev.yaml": "5e7440195557d929de054a7f2abe3e662ae41888faa6fd823b29e8e2cff7985d"
+  },
+  "verification": {
+    "message_and_label_pairs": 959,
+    "kev_artifact_reload": {
+      "matched_predictions": 8,
+      "request_examples": [
+        {
+          "id": "banking77:test:2840/original",
+          "gold": "route_09",
+          "choice": "route_09"
+        },
+        {
+          "id": "banking77:test:2840/reordered",
+          "gold": "route_09",
+          "choice": "route_09"
+        },
+        {
+          "id": "banking77:test:2840/new_distractors",
+          "gold": "route_09",
+          "choice": "route_09"
+        },
+        {
+          "id": "banking77:test:2840/expanded",
+          "gold": "route_09",
+          "choice": "route_09"
+        },
+        {
+          "id": "banking77:test:2840/paraphrased",
+          "gold": "route_09",
+          "choice": "route_07"
+        },
+        {
+          "id": "banking77:test:2840/criteria_swapped",
+          "gold": "route_11",
+          "choice": "route_11"
+        }
+      ]
+    },
+    "jevforge_reorder_tie": {
+      "id": "banking77:test:873",
+      "score": -14.0625,
+      "tied": [
+        "route_12",
+        "route_04"
+      ]
+    },
+    "jevforge_single_batch_recheck": {
+      "id": "banking77:test:1093",
+      "variants": {
+        "new_distractors": {
+          "previous_separate_batch_max_abs_delta": 0.59375,
+          "one_batch_max_abs_delta": 0.0,
+          "shared_candidates": [
+            "route_07"
+          ]
+        },
+        "expanded": {
+          "previous_separate_batch_max_abs_delta": 0.59375,
+          "one_batch_max_abs_delta": 0.0,
+          "shared_candidates": [
+            "route_02",
+            "route_05",
+            "route_06",
+            "route_07"
+          ]
+        }
+      }
+    }
+  }
+}

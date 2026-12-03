@@ -72,6 +72,8 @@
     "CHANGELOG_zh.md",
     "recipes/banking77/README_en.md",
     "recipes/banking77/README.md",
+    "recipes/banking77_jevlike/README_en.md",
+    "recipes/banking77_jevlike/README.md",
     "recipes/banking77_support/README_en.md",
     "recipes/banking77_support/README.md",
     "recipes/boolq/README_en.md",
@@ -242,6 +244,10 @@
     "recipes/banking77": {
       "en": "recipes/banking77/README_en.md",
       "zh": "recipes/banking77/README.md"
+    },
+    "recipes/banking77_jevlike": {
+      "en": "recipes/banking77_jevlike/README_en.md",
+      "zh": "recipes/banking77_jevlike/README.md"
     },
     "recipes/banking77_support": {
       "en": "recipes/banking77_support/README_en.md",

@@ -2,7 +2,7 @@
 
 [Per-project model architecture atlas](tensor-analysis/architectures.md): token layouts, backbone configurations, readout matrices and evidence at pinned revisions.
 
-This page separates external capabilities, MetisCraft implementation scope and actual reproduction evidence. Most pinned materials were reviewed 2026-11-03 through 05; JevAny and framework positioning were additionally checked 2026-11-07. This is a dated research snapshot, not a statement of every project's current features. Third-party toolkits were not run; reading documentation is not reproduction.
+Most pinned materials were reviewed 2026-11-03 through 05, with JevAny and framework positioning checked on 2026-11-07. On 2026-11-29 we ran a paired evaluation of three readouts and recorded separate runs of released checkpoints. [Paired evaluation](../../recipes/banking77_jevlike/README_en.md)
 
 Unified decision-model toolkits already exist, including JevAny and ms-swift's decision functionality. MetisCraft is a JevLike toolkit connecting custom data, training, calibration, evaluation and serving. Its value is demonstrated through inspectable recipes and usable workflows, without claiming to be first or unique.
 
@@ -33,8 +33,8 @@ This table records external sources and package adaptation status. Apart from th
 | [Tev1][gh-tev1] / [4B weights][hf-tev1] | Qwen3.5-4B + existing LM head, LoRA SFT; code MIT, weight-card license undeclared | [Architecture and reproduction](reproductions/tev1.md): 4B predeclared accuracy criteria met; per-question comparison complete, hosted training not recovered |
 | [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | Answer token; code/weights Apache-2.0 | Same-family retraining is possible; not reproduced; synthetic-pool availability unverified |
 | [Hmm][gh-hmm] / [weights][hf-hmm] | Answer token; code MIT, weights Apache-2.0 | Not reproduced; synthetic data and per-question results absent from the reviewed repository |
-| [JevForge][gh-jevforge] / [weights][hf-jevforge] | Independent-candidate scalar head; code has one-line MIT declaration, weights Apache-2.0 | Pairs mechanism corresponds; no checkpoint import or reproduction of its RL/benchmark protocol |
-| [Kev][gh-kev] / [weights][hf-kev] | Pointer; code/weights Apache-2.0 | Mechanism comparison; head and third-party checkpoint loading not implemented |
+| [JevForge][gh-jevforge] / [weights][hf-jevforge] | Independent-candidate scalar head, code declares MIT, weights Apache-2.0 | MetisCraft pairs recipe for text choice and a separate run of the released 0.8B checkpoint. |
+| [Kev][gh-kev] / [weights][hf-kev] | Pointer, code and weights Apache-2.0 | MetisCraft implements the one-question readout. The paired experiment also runs the released Kev-0.6B. |
 | [Clef][hf-clef] | Joint schema; weights Apache-2.0 | Mechanism comparison; not implemented, training data/history unverified |
 | [d3][hf-d3] / [d3-ultra][hf-d3ultra] | Fixed slots; Apache-2.0, with non-causal attention requirements | Not directly supported by the two current readouts; weights cannot be loaded directly |
 | [mammoth-1][hf-mammoth] | readout.json declares slot_lm, 256 slots; MIT | Pinned source verifies slot_lm and block-bidirectional full-attention; actual training history, 6.21M records and 72×GB300 remain author reports, not reproduced |
@@ -47,7 +47,7 @@ This table records external sources and package adaptation status. Apart from th
 
 ## What implementation and reproduction mean
 
-The package implements answer tokens and default scalar-list / optional scalar-pairs. Other mechanisms in the [seven-readout comparison](tensor-analysis/readout-comparison.md) do not imply checkpoint compatibility. Predictor loads MetisCraft artifacts only; there is no third-party checkpoint conversion or vLLM, SGLang or llama.cpp export.
+The source implements answer tokens, scalar-list, scalar-pairs and a one-question pointer readout for text choice. Predictor loads MetisCraft artifacts. The paired benchmark runs released models with their authors’ loaders. [Seven-readout comparison](tensor-analysis/readout-comparison.md) · [Paired evaluation](../../recipes/banking77_jevlike/README_en.md)
 
 “Train the same family” means that a readout/type can express the task, not that it recovers the same model. Model size, data, answer spaces, prompts and optimization differ; such results are not directly comparable.
 

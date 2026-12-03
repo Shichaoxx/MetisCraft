@@ -4,8 +4,13 @@ import pytest
 
 from metiscraft.config import load_recipe
 from metiscraft.data.registry import get_entry
+from recipes.banking77_jevlike.prepare import CATALOG, DATASET, VERSION
 
-RECIPES = sorted((Path(__file__).resolve().parents[1] / "recipes").rglob("*.yaml"))
+RECIPES = sorted(
+    path
+    for path in (Path(__file__).resolve().parents[1] / "recipes").rglob("*.yaml")
+    if path != CATALOG
+)
 
 
 def test_recipes_exist():
@@ -15,6 +20,9 @@ def test_recipes_exist():
 @pytest.mark.parametrize("path", RECIPES, ids=lambda p: f"{p.parent.name}/{p.name}")
 def test_recipe_is_valid(path):
     recipe = load_recipe(path)
+    if path.parent.name == DATASET:
+        assert (recipe.data.dataset, recipe.data.version) == (DATASET, VERSION)
+        return
     entry = get_entry(recipe.data.dataset)
     assert entry.converter is not None
     if recipe.readout.kind == "answer_token":

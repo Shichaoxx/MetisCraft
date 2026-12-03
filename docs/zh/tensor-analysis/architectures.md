@@ -49,7 +49,7 @@ Tev1-4B 属于另一种读出结构：**32 层 Qwen3.5-4B 混合主干**后接�
 
 ## 范围与来源
 
-MetisCraft 当前实现答案 token、scalar-list、scalar-pairs。数学家族相似不等于可直接加载其他项目的 checkpoint；pointer、固定槽位和联合 schema 头仍是外部对照。共享前缀树注意力属于研究机制，不是当前 MetisCraft 的执行路径。
+MetisCraft 当前实现答案 token、scalar-list、scalar-pairs 和文本选择题的单题指针读出。固定槽位、联合 schema 和共享前缀树见本图谱的外部项目。指针等读出的成对结果见实验配方。[成对评测](../../../recipes/banking77_jevlike/README.md)
 
 ms-swift、Unsloth 等框架可配置多种模型，不为其虚构单一架构。ModernBERT、DeBERTa 在编码器章节中作为基座索引。数据集和基准按数据记录，不作为神经网络作图。Jev 的公开 System One 契约不揭示其私有网络。
 

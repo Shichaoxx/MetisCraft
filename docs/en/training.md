@@ -108,13 +108,14 @@ paths are resolved from the working directory.
 |---|---|---|
 | `answer_token` | `noul`, `choice`, `score` | Reads option-code logits at the answer position |
 | `candidate_scalar` | All four types | Scores candidate representations with a learned head |
+| `pointer` | Text `choice` | Scores the dot product of the decision and option-end projections |
 
 The `chat_json` prompt and full-vocabulary `completion` loss require
 `answer_token`. Training supports linear and cosine learning-rate schedules.
 `model.max_length` bounds the complete model input. Completion training reserves
-one token for the appended answer code; EOS is a target only. Plain prompts shorten
-the state to fit, while `chat_json` rejects prompts that exceed the remaining budget.
-See the [recipe reference](recipe-reference.md) for the full schema.
+one token for the appended answer code. EOS is a target. Plain prompts shorten
+the state to fit. The `chat_json`, `jevforge` and `kev` styles reject overlength inputs.
+The JevForge and Kev styles are exercised in the paired choice recipe. [Recipe reference](recipe-reference.md) · [Paired choice experiment](../../recipes/banking77_jevlike/README_en.md)
 
 ```bash
 metiscraft config show recipe.yaml

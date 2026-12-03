@@ -1,0 +1,77 @@
+# 按领域组织干扰项，每个意图有一条原始说明和一条测试改写。
+# Domains supply near distractors. Each intent has a canonical description and a test paraphrase.
+cards:
+  activate_my_card:
+    - Activate a physical card the customer already has so they can start using it.
+    - Enable spending with the newly received plastic.
+  card_about_to_expire:
+    - Help with a card that is nearing its expiry date and may need replacing.
+    - Arrange what happens when the validity printed on the card runs out.
+  card_arrival:
+    - Trace a physical card that was ordered but has not arrived.
+    - Locate the customer's missing card delivery.
+  card_linking:
+    - Link a physical card the customer already has to their account in the app.
+    - Associate an existing piece of plastic with the customer's profile.
+  lost_or_stolen_card:
+    - Secure or replace a physical card reported lost or stolen.
+    - Handle a card that the owner no longer has in their possession.
+  declined_card_payment:
+    - Investigate a card purchase that was declined at checkout.
+    - Diagnose why a merchant was unable to charge the customer's card.
+  pending_card_payment:
+    - Explain the status of a card purchase still marked pending.
+    - Check why a merchant's authorized charge has yet to settle.
+  card_payment_not_recognised:
+    - Investigate an unfamiliar or unauthorized purchase made with the card.
+    - Dispute a merchant charge the account holder says they didn't make.
+cash:
+  atm_support:
+    - Tell the customer which ATMs are available or supported for their card.
+    - Find a compatible cash machine for the customer.
+  card_swallowed:
+    - Help when an ATM retains the user's card and does not give it back.
+    - Recover or replace a card that a cash machine kept.
+  declined_cash_withdrawal:
+    - Investigate a known attempt to withdraw cash that the ATM refused.
+    - Diagnose why the cash machine rejected the customer's request for banknotes.
+  pending_cash_withdrawal:
+    - Explain a known ATM withdrawal whose account entry is still pending.
+    - Check why the record of money taken from a cash machine has not finalized.
+  cash_withdrawal_not_recognised:
+    - Investigate an ATM withdrawal the customer does not recognize or authorize.
+    - Dispute cash machine activity the account holder says isn't theirs.
+  cash_withdrawal_charge:
+    - Explain a fee charged for withdrawing money at an ATM.
+    - Account for the extra cost of taking out cash.
+  wrong_amount_of_cash_received:
+    - Investigate a cash withdrawal where the ATM dispensed the wrong amount.
+    - Resolve the difference between the notes received and the money withdrawn.
+  wrong_exchange_rate_for_cash_withdrawal:
+    - Investigate the currency conversion rate applied to an ATM withdrawal.
+    - Check the foreign cash transaction's conversion into the account currency.
+transfers_and_topups:
+  cancel_transfer:
+    - Help the customer stop or cancel an outgoing bank transfer.
+    - Try to halt a bank payment the sender no longer wants made.
+  failed_transfer:
+    - Investigate a bank transfer that the app or bank reports as failed.
+    - Diagnose a bank payment that did not go through.
+  pending_transfer:
+    - Explain a bank transfer that is currently marked pending or processing.
+    - Check a bank payment that is in progress and has yet to clear.
+  transfer_fee_charged:
+    - Explain the fee charged for making a bank transfer.
+    - Account for an additional cost on money sent between accounts.
+  transfer_not_received_by_recipient:
+    - Investigate a sent transfer that has not reached the recipient.
+    - Trace money the sender sent but the beneficiary cannot see.
+  transfer_timing:
+    - Explain the expected time for a bank transfer to arrive.
+    - Give the customer a general delivery window for moving money between accounts.
+  pending_top_up:
+    - Explain why a top-up to the customer's own balance is still pending.
+    - Check a balance reload that has been started and has yet to complete.
+  top_up_failed:
+    - Investigate an unsuccessful attempt to top up the customer's own balance.
+    - Diagnose a balance reload that was rejected or did not complete.

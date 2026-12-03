@@ -98,11 +98,11 @@ paths:
 |---|---|---|
 | `answer_token` | `noul`、`choice`、`score` | 读取答案位置上选项码的 logits |
 | `candidate_scalar` | 四种全部 | 用学习到的头为候选表示打分 |
+| `pointer` | 文本 `choice` | 对决策位置和候选结束位置的投影做点积 |
 
 `chat_json` 提示和全词表 `completion` 损失要求使用 `answer_token`。学习率调度支持
 linear 与 cosine。`model.max_length` 限制完整模型输入；completion 训练为追加的答案码
-预留 1 个 token，EOS 仅作目标。普通提示截短材料以适配预算，`chat_json` 超出剩余预算则报错。
-完整字段见[配方参考](../cookbook/recipe-reference.md)。
+预留 1 个 token，EOS 用作目标。普通提示截短材料以适配预算。`chat_json`、`jevforge` 和 `kev` 拒绝超长输入。JevForge 和 Kev 两种格式用于成对选择实验。[配方参考](../cookbook/recipe-reference.md) · [成对选择实验](../../recipes/banking77_jevlike/README.md)
 
 ```bash
 metiscraft config show recipe.yaml

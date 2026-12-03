@@ -91,7 +91,7 @@ These explanations follow the toolkit implementation at commit `91259c6d07ece192
 
 ## Scope and reading routes
 
-MetisCraft implements two readout families and three execution paths: answer-token, scalar `list`, and scalar `pairs`. The [seven-family comparison](readout-comparison.md) also explains mechanisms from the surrounding ecosystem; those diagrams do not add implementations to the package.
+MetisCraft implements answer tokens, scalar `list`, scalar `pairs`, and a one-question pointer readout for text choice. [Seven-family comparison](readout-comparison.md) · [Paired evaluation and recipes](../../../recipes/banking77_jevlike/README_en.md)
 
 - **Five-minute explanation:** follow the [guided walkthrough](walkthrough.md), reusing this chapter's diagrams and evidence.
 - **Implementation reading:** [notation](notation.md) → [answer-token](answer-token.md) → [scalar heads](scalar-heads.md) → [training and calibration](training-calibration.md).

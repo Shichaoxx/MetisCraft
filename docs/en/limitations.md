@@ -36,7 +36,7 @@ The TF-IDF, frozen BERT and fine-tuned BERT controls for Banking77 use the same 
 The [compatibility reference](compatibility.md) defines tested environments,
 public interfaces, artifact formats and process-group ownership in 0.1.0.
 
-- Two readouts are implemented; ranking is outside this release.
+- Readouts include answer tokens, candidate scalars and pointers for text choice. [Paired evaluation](../../recipes/banking77_jevlike/README_en.md)
 - The HTTP endpoint supports three judgment types. Multi-label prediction uses
   the Record API.
 - Serving uses Transformers and Predictor. Export to vLLM, SGLang or llama.cpp is

@@ -195,6 +195,11 @@ def site_navigation(lang):
                     [
                         item("Tev1 复现", "Tev1 reproduction", "reproductions/tev1.md"),
                         {"Banking77": "recipes/banking77/index.md"},
+                        item(
+                            "JevLike 候选变化",
+                            "JevLike candidate edits",
+                            "recipes/banking77_jevlike/index.md",
+                        ),
                         item("客服分流", "Customer routing", "recipes/banking77_support/index.md"),
                         {"BoolQ": "recipes/boolq/index.md"},
                         {"CLINC150": "recipes/clinc150/index.md"},

@@ -49,7 +49,7 @@ On 3,080 held-out messages, the model chose the correct queue **97.8%** of the t
 | Ordered score · `score` | How severe is the issue? | ✓ | ✓ |
 | Multiple labels · `multi_label` | Which topics appear in this message? | ✓ | — |
 
-A recipe can read logits for answer tokens or use a shared scalar head to score each candidate. Training supports LoRA, full fine-tuning and frozen backbones. Each run records the base model identity, data version, configuration and evaluation results. Temperature calibration uses a held-out split. [Data format](https://shichaoxx.github.io/MetisCraft/en/data/) · [Training and calibration](https://shichaoxx.github.io/MetisCraft/en/training/) · [Prediction and serving](https://shichaoxx.github.io/MetisCraft/en/serving/)
+Recipes support answer tokens, shared scalar heads and a pointer head for text choice. Training supports LoRA, full fine-tuning and frozen backbones. Each run records the base model identity, data version, configuration and evaluation results. Temperature calibration uses a held-out split. [Data format](https://shichaoxx.github.io/MetisCraft/en/data/) · [Training and calibration](https://shichaoxx.github.io/MetisCraft/en/training/) · [Prediction and serving](https://shichaoxx.github.io/MetisCraft/en/serving/)
 
 <details>
 <summary>Inside the routing model · Qwen3-0.6B-Base and the scalar head</summary>
@@ -95,6 +95,7 @@ The reproduction trains LoRA on letter and end-of-sequence targets using the ful
 | Dataset | What the run covers |
 | --- | --- |
 | [Banking77](https://shichaoxx.github.io/MetisCraft/en/recipes/banking77/) | Two readouts, TF-IDF, frozen BERT and fine-tuned BERT on the same 3,080 test messages. The recipe documents the calibration split correction. |
+| [JevLike candidate edits](recipes/banking77_jevlike/README_en.md) | Reproduce Tev1, JevForge and Kev readouts and compare decisions when options are replaced, reordered, added, paraphrased or assigned different descriptions. |
 | [CLINC150](https://shichaoxx.github.io/MetisCraft/en/recipes/clinc150/) | **92.3%** accuracy on 5,500 test examples across 150 intents and one out-of-scope answer. The prior baseline scored 18.2%. |
 | [BoolQ](https://shichaoxx.github.io/MetisCraft/en/recipes/boolq/) · [SST-5](https://shichaoxx.github.io/MetisCraft/en/recipes/sst5/) · [GoEmotions](https://shichaoxx.github.io/MetisCraft/en/recipes/go_emotions/) | Yes/no, ordered scores and multiple labels. The published GoEmotions results predate the prior-shift fix. |
 

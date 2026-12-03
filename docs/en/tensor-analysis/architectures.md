@@ -49,7 +49,7 @@ The following entries are **pinned-source architecture inspections**, not additi
 
 ## Scope and sources
 
-MetisCraft currently implements answer-token, scalar-list and scalar-pairs paths. A similar mathematical family does not provide direct loading of another project's checkpoint. Pointer, fixed-slot and joint-schema heads remain external comparisons. Shared-prefix tree attention remains a research mechanism rather than an implemented MetisCraft execution path.
+MetisCraft implements answer tokens, scalar-list, scalar-pairs and a one-question pointer readout for text choice. The atlas documents fixed-slot and joint-schema heads, and shared-prefix trees, through external implementations. [Paired readout evaluation](../../../recipes/banking77_jevlike/README_en.md)
 
 Frameworks such as ms-swift and Unsloth configure multiple models; they are not assigned one invented architecture here. ModernBERT and DeBERTa are identified as backbones in the encoder chapter. Datasets and benchmarks are documented as data, not neural models. Jev's public System One contract does not reveal its private network.
 

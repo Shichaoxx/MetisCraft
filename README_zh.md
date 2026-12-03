@@ -49,7 +49,7 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 metiscraft train recipe.yaml
 | 等级 · `score` | 这个问题有多严重？ | ✓ | ✓ |
 | 多标签 · `multi_label` | 这条消息涉及哪些主题？ | ✓ | — |
 
-配方可以读取答案 token 的 logits，也可以用共享标量头为各候选答案打分。训练支持 LoRA、全参数微调和冻结基座三种方式。每次运行都记录基座模型标识、数据版本、配置和评测结果。温度校准使用单独留出的数据。[数据格式](https://shichaoxx.github.io/MetisCraft/zh/data/) · [训练与校准](https://shichaoxx.github.io/MetisCraft/zh/training/) · [预测与服务](https://shichaoxx.github.io/MetisCraft/zh/serving/)
+配方支持答案 token、候选标量头和文本选择题的指针头。训练支持 LoRA、全参数微调和冻结基座三种方式。每次运行都记录基座模型标识、数据版本、配置和评测结果。温度校准使用单独留出的数据。[数据格式](https://shichaoxx.github.io/MetisCraft/zh/data/) · [训练与校准](https://shichaoxx.github.io/MetisCraft/zh/training/) · [预测与服务](https://shichaoxx.github.io/MetisCraft/zh/serving/)
 
 <details>
 <summary>客服模型的内部结构 · Qwen3-0.6B-Base 与标量头</summary>
@@ -95,6 +95,7 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 metiscraft train recipe.yaml
 | 数据集 | 实验内容 |
 | --- | --- |
 | [Banking77](https://shichaoxx.github.io/MetisCraft/zh/recipes/banking77/) | 在同一批 3,080 条测试消息上比较两种读出、TF-IDF、冻结 BERT 和全参数微调 BERT。配方记录了校准集去重前后的差异。 |
+| [JevLike 候选变化](recipes/banking77_jevlike/README.md) | 用 Tev1、JevForge、Kev 的读出复现比较同一条消息在候选替换、重排、扩充、改写和说明互换下的判断。 |
 | [CLINC150](https://shichaoxx.github.io/MetisCraft/zh/recipes/clinc150/) | 150 类意图加一个范围外选项。在 5,500 条测试样本上的准确率为 **92.3%**，按训练集标签频率预测的基线为 18.2%。 |
 | [BoolQ](https://shichaoxx.github.io/MetisCraft/zh/recipes/boolq/) · [SST-5](https://shichaoxx.github.io/MetisCraft/zh/recipes/sst5/) · [GoEmotions](https://shichaoxx.github.io/MetisCraft/zh/recipes/go_emotions/) | 分别包含是非、等级和多标签判断。已公布的 GoEmotions 结果来自先验偏移修复前的训练。 |
 
