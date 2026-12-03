@@ -22,8 +22,7 @@ regex 约束生成，MetisCraft 采用候选字母内最大值。无约束全词
 已公布的 GoEmotions 运行使用的是 `pos_weight` 推理修复前的代码。离线修正分数不等于
 已经用修复后的代码完成训练重跑，详见[配方结果](../../recipes/go_emotions/README.md)。
 
-相同划分、指标和校准协议下的 encoder 基线尚未完成。目前这些结果不能证明相对 encoder
-的准确率或成本优势。
+Banking77 的 TF-IDF、冻结 BERT、全参数微调 BERT 与两份历史 Qwen 配方使用相同的训练、开发和测试消息。新版从校准集中移除了两条与测试消息重复的输入。准确率和原始概率指标可以直接对照。历史 Qwen 温度使用了旧校准集，跨方法推理成本和跨种子波动仍待测量。[Banking77 对照结果](../../recipes/banking77/README.md)
 
 ## 软件范围
 

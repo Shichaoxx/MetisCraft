@@ -15,6 +15,7 @@ An architecture combines a **base model, readout and training objective**. The t
 | [Tev1 4B](reproductions/tev1.md) | Qwen3.5-4B `851bf6e8`; LoRA r=8 | Answer token; full-vocabulary `completion`, letter + EOS | Both main and transfer sets meet predeclared accuracy criteria; historical hosted training not recovered. |
 | [Tev1 2B control](../../recipes/tev1/README_en.md) | Qwen3.5-2B `15852e8c`; LoRA r=8 | Answer token; same objective | Only the main criterion passed; this does not replace the 4B result. |
 | [Banking77](../../recipes/banking77/README_en.md) | Qwen3-0.6B-Base; LoRA r=16 | Answer token / scalar-list; categorical CE | Recorded runs for both readouts; different length limits prevent a strict readout-only ablation. |
+| [Banking77 open-source controls](../../recipes/banking77/README_en.md) | Word TF-IDF, frozen BERT and fully fine-tuned BERT | Logistic regression or a BERT classification head | Run on 2026-11-29 with the same train and test messages. Calibration excludes two messages shared with test. |
 | [Customer routing](../../recipes/banking77_support/README_en.md) | Qwen3-0.6B-Base; LoRA r=16 | Scalar-list; choice CE + noul BCE | Banking77-derived teaching task with a recorded request and response. |
 | [BoolQ](../../recipes/boolq/README_en.md) | Qwen3-0.6B-Base; LoRA r=16 | Answer token; BCE on the yes/no logit difference | Yes/no task validation. |
 | [SST-5](../../recipes/sst5/README_en.md) | Qwen3-0.6B-Base; LoRA r=16 | Answer token; level-code categorical CE | Five-level `score` task validation. |

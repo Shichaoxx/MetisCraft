@@ -15,6 +15,7 @@
 | [Tev1 4B](reproductions/tev1.md) | Qwen3.5-4B `851bf6e8`；LoRA r=8 | 答案 token；全词表 `completion`，字母 + EOS | 主集与迁移集均达到预定准确率标准；历史托管训练未恢复。 |
 | [Tev1 2B 对照](../recipes/tev1/README.md) | Qwen3.5-2B `15852e8c`；LoRA r=8 | 答案 token；同上 | 仅主集达到原定标准，不能替代 4B 结果。 |
 | [Banking77](../recipes/banking77/README.md) | Qwen3-0.6B-Base；LoRA r=16 | 答案 token／scalar-list；分类 CE | 两种读出有记录；长度上限不同，不是只改读出的严格消融。 |
+| [Banking77 开源对照](../recipes/banking77/README.md) | 词级 TF-IDF、冻结 BERT、全参数微调 BERT | 逻辑回归或 BERT 分类头 | 2026-11-29 在相同训练和测试消息上运行。校准集排除了两条与测试集重复的消息。 |
 | [客服分流](../recipes/banking77_support/README.md) | Qwen3-0.6B-Base；LoRA r=16 | scalar-list；choice CE + noul BCE | Banking77 衍生教学任务，保留真实请求与响应。 |
 | [BoolQ](../recipes/boolq/README.md) | Qwen3-0.6B-Base；LoRA r=16 | 答案 token；yes/no logit 差值上的 BCE | 是非判断任务验证。 |
 | [SST-5](../recipes/sst5/README.md) | Qwen3-0.6B-Base；LoRA r=16 | 答案 token；等级代码分类 CE | 五级 `score` 任务验证。 |

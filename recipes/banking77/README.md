@@ -71,6 +71,40 @@ metiscraft train recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml
 
 ECE 用 15 个等宽分箱：choice 和 score 取 top-1 概率，noul 和 multi_label 的每个候选取正类概率。“模型 + 温度”只用 calib 划分拟合温度；“先验”按训练集的类别频率给概率，是不看输入的基线。
 
+## 开源判别式分类器对照
+
+本实验问的是：给定一条消息，始终在相同的 77 个意图中选一项，读取候选说明的 Qwen 配方比固定标签分类器多分对多少？三个对照只接收消息文本。词级 TF-IDF 提取单词和相邻词对，随后逻辑回归学习 77 类的权重。冻结 BERT 取最后一层有效 token 的平均表示，交给逻辑回归。全参数 BERT 则同时训练编码器和分类头，固定训练 5 轮，取最后一轮。实现基于 [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) 和 [Hugging Face BERT](https://huggingface.co/google-bert/bert-base-uncased/tree/86b5e0934494bd15c9632b12f734a8a67f723594)。
+
+**测试集，共 3,080 条。** 斜杠两侧依次为温度校准前、后的数值。三个对照均使用种子 42 和独立的 471 条校准消息，开发集和测试集只用于评测。
+
+| 方法 | 答对 | 准确率 | macro-F1 | NLL 前／后 | ECE 前／后 |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + 逻辑回归 | 2,732 | 88.70% | 0.8876 | 0.7534 / 0.4236 | 0.2676 / 0.0193 |
+| 冻结 BERT + 逻辑回归 | 2,706 | 87.86% | 0.8784 | 0.4433 / 0.4471 | 0.0149 / 0.0181 |
+| 全参数微调 BERT | 2,835 | 92.05% | 0.9204 | 0.4243 / 0.3315 | 0.1201 / 0.0150 |
+
+在同一测试集上，历史 Qwen 答案 token 和 scalar-list 分别答对 2,857 和 2,856 条，比全参数 BERT 多 22 和 21 条。历史归档提供汇总指标，缺少逐题预测，因此单个种子的这个差距还需要配对验证。三个新对照保留了逐题输出：微调 BERT 与词袋分类器分别独自答对 194 和 91 条。比如 `banking77:test:2` 说订的卡还没到，词袋分类器判成了“收款人未收到转账”，微调 BERT 选对了“卡未送达”。两者都只会输出训练时确定的 77 个意图。验证运行时新增候选或修改候选说明，需要另外设计题目。
+
+温度校准在词袋和全参数 BERT 上降低了测试 NLL，在冻结 BERT 上却略有上升。报告同时保留校准前后的指标。用 SciPy 和 scikit-learn 独立复算词袋分类器的开发和测试结果，3,617 条预测一致，accuracy、macro-F1、NLL、Brier 和 15 箱 ECE 的最大绝对误差小于 `1.2e-16`。[本次实测数据与文件摘要](baseline_results.json) · [历史 Qwen 指标](../../docs/reports/20261105-v0.1/src/data/acceptance.json)
+
+### 复跑对照
+
+在本仓库根目录、已安装 PyTorch 的环境执行。BERT 可用 `--device cpu` 运行。每份输出包含有序标签、各划分的哈希、拟合温度和开发集及测试集的逐题判断。[评测入口](run_baselines.py) · [特征与线性分类器](baseline_models.py) · [BERT 微调](finetune_bert.py)
+
+```bash
+python -m pip install -e . 'scikit-learn>=1.4'
+metiscraft data prepare banking77 --data-root ./data
+hf download google-bert/bert-base-uncased \
+  config.json tokenizer.json tokenizer_config.json vocab.txt model.safetensors \
+  --revision 86b5e0934494bd15c9632b12f734a8a67f723594 --local-dir ./data/bert-base-uncased
+python recipes/banking77/run_baselines.py --method tfidf --data-root ./data \
+  --output ./runs/banking77/tfidf.json
+for method in bert bert-finetune; do
+  python recipes/banking77/run_baselines.py --method "$method" --device cuda \
+    --model-path ./data/bert-base-uncased --data-root ./data --output "./runs/banking77/$method.json"
+done
+```
+
 ## 参照
 
 下面的数字来自公开报告，评测子集和协议与这里不同，只用来定位量级。

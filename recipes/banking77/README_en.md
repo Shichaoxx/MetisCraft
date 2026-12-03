@@ -71,6 +71,40 @@ Run `20261105-043310-e809a40e`; commit `42b013c`; data `rev-18469841`; 1× RTX 3
 
 ECE uses 15 equal-width bins: top-1 probability for choice/score and affirmative probability for each noul/multi_label candidate. Temperatures are fitted only on calib. The prior baseline uses training-set label frequencies without reading the input.
 
+## Open-source discriminative classifiers
+
+With the same 77 intents available for every message, how much accuracy do the Qwen recipes gain over classifiers with a fixed set of labels? The controls receive only the customer message. The word TF-IDF model extracts unigrams and bigrams and trains logistic regression on them. The frozen BERT model feeds mean-pooled final-layer representations of the non-padding tokens to logistic regression. The fully fine-tuned BERT model trains its encoder and classification head for five fixed epochs and uses the final epoch. The implementations use [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) and [Hugging Face BERT](https://huggingface.co/google-bert/bert-base-uncased/tree/86b5e0934494bd15c9632b12f734a8a67f723594).
+
+**Test set, 3,080 messages.** The paired values show the raw and temperature-scaled metrics. All three controls used seed 42 and 471 separate calibration messages. Dev and test were used for evaluation only.
+
+| Method | Correct | Accuracy | Macro-F1 | NLL before / after | ECE before / after |
+|---|---:|---:|---:|---:|---:|
+| TF-IDF + logistic regression | 2,732 | 88.70% | 0.8876 | 0.7534 / 0.4236 | 0.2676 / 0.0193 |
+| Frozen BERT + logistic regression | 2,706 | 87.86% | 0.8784 | 0.4433 / 0.4471 | 0.0149 / 0.0181 |
+| Fully fine-tuned BERT | 2,835 | 92.05% | 0.9204 | 0.4243 / 0.3315 | 0.1201 / 0.0150 |
+
+On the same test set the historical answer-token and scalar-list Qwen runs got 2,857 and 2,856 correct, respectively, 22 and 21 more than fine-tuned BERT. The archive provides aggregate metrics. Paired analysis of this single-seed difference requires the historical predictions. The three new controls retain individual predictions. Fine-tuned BERT alone got 194 examples right in its comparison with TF-IDF, while TF-IDF alone got 91 right. For example, message `banking77:test:2` concerns a card that was ordered and had not arrived. TF-IDF predicted a transfer missing at the recipient, while fine-tuned BERT correctly predicted card arrival. Both classifiers predict a fixed set of intents. Runtime changes to candidate sets or descriptions require a separate evaluation.
+
+Temperature scaling decreased test NLL for TF-IDF and fine-tuned BERT, and increased it slightly for frozen BERT. The report retains both sets of metrics. An independent SciPy and scikit-learn calculation agreed on all 3,617 TF-IDF dev and test predictions. The maximum absolute difference across accuracy, macro-F1, NLL, Brier and 15-bin ECE was below `1.2e-16`. [Run summaries and file hashes](baseline_results.json) · [Historical Qwen metrics](../../docs/reports/20261105-v0.1/src/data/acceptance.json)
+
+### Reproduce the controls
+
+Run from this checkout with PyTorch installed. The BERT commands also accept `--device cpu`. Each output records the ordered labels, split hashes, temperature and predictions for every dev and test message. [Evaluation runner](run_baselines.py) · [Feature extractors and linear classifier](baseline_models.py) · [BERT fine-tuning](finetune_bert.py)
+
+```bash
+python -m pip install -e . 'scikit-learn>=1.4'
+metiscraft data prepare banking77 --data-root ./data
+hf download google-bert/bert-base-uncased \
+  config.json tokenizer.json tokenizer_config.json vocab.txt model.safetensors \
+  --revision 86b5e0934494bd15c9632b12f734a8a67f723594 --local-dir ./data/bert-base-uncased
+python recipes/banking77/run_baselines.py --method tfidf --data-root ./data \
+  --output ./runs/banking77/tfidf.json
+for method in bert bert-finetune; do
+  python recipes/banking77/run_baselines.py --method "$method" --device cuda \
+    --model-path ./data/bert-base-uncased --data-root ./data --output "./runs/banking77/$method.json"
+done
+```
+
 ## External comparisons
 
 External numbers use different subsets and protocols; they provide context rather than a matched comparison.

@@ -94,7 +94,7 @@ The reproduction trains LoRA on letter and end-of-sequence targets using the ful
 
 | Dataset | What the run covers |
 | --- | --- |
-| [Banking77](https://shichaoxx.github.io/MetisCraft/en/recipes/banking77/) | Two readouts compared under the same protocol. A matched encoder baseline is still open. |
+| [Banking77](https://shichaoxx.github.io/MetisCraft/en/recipes/banking77/) | Two readouts, TF-IDF, frozen BERT and fine-tuned BERT on the same 3,080 test messages. The recipe documents the calibration split correction. |
 | [CLINC150](https://shichaoxx.github.io/MetisCraft/en/recipes/clinc150/) | **92.3%** accuracy on 5,500 test examples across 150 intents and one out-of-scope answer. The prior baseline scored 18.2%. |
 | [BoolQ](https://shichaoxx.github.io/MetisCraft/en/recipes/boolq/) · [SST-5](https://shichaoxx.github.io/MetisCraft/en/recipes/sst5/) · [GoEmotions](https://shichaoxx.github.io/MetisCraft/en/recipes/go_emotions/) | Yes/no, ordered scores and multiple labels. The published GoEmotions results predate the prior-shift fix. |
 

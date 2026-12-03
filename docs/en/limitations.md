@@ -29,9 +29,7 @@ The published GoEmotions run used code from before the `pos_weight` inference
 correction. Its offline corrected scores are not a completed training rerun with
 the fix. See the [recipe results](../../recipes/go_emotions/README_en.md).
 
-An encoder baseline under the same splits, metrics and calibration protocol has
-not been completed. There is no established accuracy or cost advantage over an
-encoder from these results.
+The TF-IDF, frozen BERT and fine-tuned BERT controls for Banking77 use the same training, development and test messages as the two historical Qwen recipes. The corrected calibration split excludes two inputs shared with test. Accuracy and raw probability metrics can be compared directly. The historical Qwen temperatures used the earlier calibration split. Matched inference cost and variation across seeds remain unmeasured. [Banking77 results](../../recipes/banking77/README_en.md)
 
 ## Software scope
 

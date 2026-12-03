@@ -94,7 +94,7 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 metiscraft train recipe.yaml
 
 | 数据集 | 实验内容 |
 | --- | --- |
-| [Banking77](https://shichaoxx.github.io/MetisCraft/zh/recipes/banking77/) | 在同一评测协议下比较两种读出方式。目前尚缺同协议的编码器基线。 |
+| [Banking77](https://shichaoxx.github.io/MetisCraft/zh/recipes/banking77/) | 在同一批 3,080 条测试消息上比较两种读出、TF-IDF、冻结 BERT 和全参数微调 BERT。配方记录了校准集去重前后的差异。 |
 | [CLINC150](https://shichaoxx.github.io/MetisCraft/zh/recipes/clinc150/) | 150 类意图加一个范围外选项。在 5,500 条测试样本上的准确率为 **92.3%**，按训练集标签频率预测的基线为 18.2%。 |
 | [BoolQ](https://shichaoxx.github.io/MetisCraft/zh/recipes/boolq/) · [SST-5](https://shichaoxx.github.io/MetisCraft/zh/recipes/sst5/) · [GoEmotions](https://shichaoxx.github.io/MetisCraft/zh/recipes/go_emotions/) | 分别包含是非、等级和多标签判断。已公布的 GoEmotions 结果来自先验偏移修复前的训练。 |
 

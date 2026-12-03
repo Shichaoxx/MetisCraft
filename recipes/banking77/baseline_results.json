@@ -1,0 +1,417 @@
+{
+  "date": "2026-11-29",
+  "seed": 42,
+  "dataset": {
+    "name": "banking77",
+    "version": "rev-18469841-calib-v2",
+    "revision": "1846984189f2bc0ac51c6fc3a600fa9e1714e0c6",
+    "calibration_deduplication": {
+      "checked_against": [
+        "dev",
+        "test"
+      ],
+      "rows_before": 473,
+      "rows_after": 471,
+      "excluded_ids": [
+        "banking77:train:3116",
+        "banking77:train:4576"
+      ]
+    },
+    "splits": {
+      "train": {
+        "rows": 8988,
+        "file": "derived/train.jsonl",
+        "sha256": "ccad4df57d7b9cbc53bbc30377c8d96a8a0f3f06a24e774df8462d59ff95dadd",
+        "ordered_ids_sha256": "ed9236e61e98e6836317dada02609c6b295ba317011071e534ab9a85151e8dc0"
+      },
+      "calib": {
+        "rows": 471,
+        "file": "derived/calib.jsonl",
+        "sha256": "9d59806edf21a53f03f285a69dd69217940ad34eeb1a17f3c936560ff29b37d3",
+        "ordered_ids_sha256": "29ca1631a5a886f0c2102caab0e2b092820190a305970ab7ae0ec63895188ddc"
+      },
+      "dev": {
+        "rows": 537,
+        "file": "derived/dev.jsonl",
+        "sha256": "52235ae00540f1cb0fecf75e791e867756b2f7121c1f5be627c25a63841257e0",
+        "ordered_ids_sha256": "07bf1074fef1658c8f9890da2bab230a4b91a2af5e469774a40a1a10a402dcaf"
+      },
+      "test": {
+        "rows": 3080,
+        "file": "derived/eval_only/test.jsonl",
+        "sha256": "62e06624aa1f3ca5f1e24d7fdacf28cf736319be65dad5e2bd2cc2038cccf254",
+        "ordered_ids_sha256": "20d38965ac451d8d0dd6078e169a01141fac8e69dc64a92bd5427b9e7d8eadc3"
+      }
+    }
+  },
+  "software": {
+    "git": {
+      "commit": "9dc3d274aae93d7a48ad7ef8bec08be4fbccdea2",
+      "dirty": true
+    },
+    "python": "3.11.18",
+    "metiscraft": "0.1.0",
+    "numpy": "2.4.6",
+    "scikit-learn": "1.9.1",
+    "torch": "2.8.0+cu128",
+    "transformers": "5.24.1",
+    "scripts_sha256": {
+      "run_baselines.py": "5ce8e970017b827a6d9e9fbb71b09646c7d0b00512ff63acfd7717a0bb8a169a",
+      "baseline_models.py": "ba5476a2d23cb7b758981ceda290df4f3242f921bb720bc29278a84161f78b77",
+      "finetune_bert.py": "4014c692b24dee5ee54c4dd08028be0fddacc095d6260c16f55f0f2415166c79"
+    }
+  },
+  "bert_base": {
+    "repo_id": "google-bert/bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "files_sha256": {
+      "config.json": "7160e1553ad2ca51d8c1cb066be533db31826e12d173824c1bb0cb1a4f187d20",
+      "model.safetensors": "68d45e234eb4a928074dfd868cead0219ab85354cc53d20e772753c6bb9169d3",
+      "tokenizer.json": "ce64fce797c24f68df90b40a3f74f579b336a493db14bd583fd520ea0d8c9a98",
+      "tokenizer_config.json": "a025160ef0431f1a392f6f050c1310f4c5d9fb6f275932dbccba73c4d214bf10",
+      "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+    }
+  },
+  "runs": {
+    "tfidf": {
+      "started_utc": "2026-11-29T06:53:51+00:00",
+      "device": "cpu",
+      "seconds": {
+        "fit": 2.5687604816630483,
+        "total": 5.981573737226427
+      },
+      "model": {
+        "method": "tfidf",
+        "features": {
+          "analyzer": "word",
+          "binary": false,
+          "decode_error": "strict",
+          "dtype": "float64",
+          "encoding": "utf-8",
+          "input": "content",
+          "lowercase": true,
+          "max_df": 1.0,
+          "max_features": null,
+          "min_df": 1,
+          "ngram_range": [
+            1,
+            2
+          ],
+          "norm": "l2",
+          "preprocessor": null,
+          "smooth_idf": true,
+          "stop_words": null,
+          "strip_accents": null,
+          "sublinear_tf": true,
+          "token_pattern": "(?u)\\b\\w\\w+\\b",
+          "tokenizer": null,
+          "use_idf": true,
+          "vocabulary": null,
+          "encoder": "sklearn.TfidfVectorizer",
+          "device": "cpu"
+        },
+        "feature_dimension": 22214,
+        "classifier": "sklearn.linear_model.LogisticRegression",
+        "classifier_params": {
+          "C": 4.0,
+          "class_weight": null,
+          "dual": false,
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "l1_ratio": 0.0,
+          "max_iter": 500,
+          "n_jobs": null,
+          "penalty": "deprecated",
+          "random_state": 42,
+          "solver": "saga",
+          "tol": 0.0001,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "classifier_iterations": [
+          37
+        ],
+        "versions": {
+          "scikit-learn": "1.9.1",
+          "scipy": "1.17.1",
+          "numpy": "2.4.6"
+        }
+      },
+      "temperature": 0.4499139681726614,
+      "report_sha256": "89666cb73ff1445ddf41d0566c1bebb9b97a86c6a3fb3101265157242cf3a0b7",
+      "metrics": {
+        "dev": {
+          "n": 537,
+          "correct": 466,
+          "raw": {
+            "accuracy": 0.8677839851024208,
+            "macro_f1": 0.8518091423187445,
+            "nll": 0.8089560337615249,
+            "brier": 0.3034127173823976,
+            "ece": 0.26736058539716456
+          },
+          "calibrated": {
+            "accuracy": 0.8677839851024208,
+            "macro_f1": 0.8518091423187445,
+            "nll": 0.47670792205665113,
+            "brier": 0.19997975370118135,
+            "ece": 0.047318387047760216
+          }
+        },
+        "test": {
+          "n": 3080,
+          "correct": 2732,
+          "raw": {
+            "accuracy": 0.887012987012987,
+            "macro_f1": 0.8875564275064224,
+            "nll": 0.7533985338526493,
+            "brier": 0.273817293932706,
+            "ece": 0.26757258398400763
+          },
+          "calibrated": {
+            "accuracy": 0.887012987012987,
+            "macro_f1": 0.8875564275064224,
+            "nll": 0.4236117274212852,
+            "brier": 0.16719971545454493,
+            "ece": 0.01932665201882792
+          }
+        }
+      },
+      "dev_confusions": [
+        {
+          "gold": "supported_cards_and_currencies",
+          "predicted": "topping_up_by_card",
+          "count": 2
+        },
+        {
+          "gold": "supported_cards_and_currencies",
+          "predicted": "top_up_by_cash_or_cheque",
+          "count": 2
+        },
+        {
+          "gold": "transfer_timing",
+          "predicted": "balance_not_updated_after_bank_transfer",
+          "count": 2
+        }
+      ],
+      "device_name": "x86_64"
+    },
+    "bert": {
+      "started_utc": "2026-11-29T06:54:30+00:00",
+      "device": "cuda",
+      "seconds": {
+        "fit": 28.795341642573476,
+        "total": 35.1738100014627
+      },
+      "model": {
+        "method": "bert",
+        "features": {
+          "encoder": "transformers.BertModel",
+          "strategy": "frozen encoder, last-layer mean over non-padding tokens including specials",
+          "dtype": "float32",
+          "max_length": 128,
+          "batch_size": 32,
+          "padding_side": "right",
+          "truncation_side": "right",
+          "device": "cuda"
+        },
+        "feature_dimension": 768,
+        "classifier": "sklearn.linear_model.LogisticRegression",
+        "classifier_params": {
+          "C": 4.0,
+          "class_weight": null,
+          "dual": false,
+          "fit_intercept": true,
+          "intercept_scaling": 1,
+          "l1_ratio": 0.0,
+          "max_iter": 500,
+          "n_jobs": null,
+          "penalty": "deprecated",
+          "random_state": 42,
+          "solver": "lbfgs",
+          "tol": 0.0001,
+          "verbose": 0,
+          "warm_start": false
+        },
+        "classifier_iterations": [
+          141
+        ],
+        "versions": {
+          "scikit-learn": "1.9.1",
+          "scipy": "1.17.1",
+          "numpy": "2.4.6",
+          "torch": "2.8.0+cu128",
+          "transformers": "5.24.1",
+          "tokenizers": "0.23.3",
+          "safetensors": "0.8.0"
+        }
+      },
+      "temperature": 0.9135301378961355,
+      "report_sha256": "99db18ffcc77e5f0027a1fae3f7db1d76fdfc8c3cd8c4b347e5755d304b4d936",
+      "metrics": {
+        "dev": {
+          "n": 537,
+          "correct": 465,
+          "raw": {
+            "accuracy": 0.8659217877094972,
+            "macro_f1": 0.8513612925447581,
+            "nll": 0.4712296946083293,
+            "brier": 0.19596814225344794,
+            "ece": 0.03840555261382768
+          },
+          "calibrated": {
+            "accuracy": 0.8659217877094972,
+            "macro_f1": 0.8513612925447581,
+            "nll": 0.47681068746547506,
+            "brier": 0.19631762888747575,
+            "ece": 0.025282089078827504
+          }
+        },
+        "test": {
+          "n": 3080,
+          "correct": 2706,
+          "raw": {
+            "accuracy": 0.8785714285714286,
+            "macro_f1": 0.878361227549102,
+            "nll": 0.44326850504580095,
+            "brier": 0.17423468994149277,
+            "ece": 0.014900139594618562
+          },
+          "calibrated": {
+            "accuracy": 0.8785714285714286,
+            "macro_f1": 0.878361227549102,
+            "nll": 0.4471432364273377,
+            "brier": 0.17460839643182233,
+            "ece": 0.018134007025773273
+          }
+        }
+      },
+      "dev_confusions": [
+        {
+          "gold": "card_delivery_estimate",
+          "predicted": "card_arrival",
+          "count": 2
+        },
+        {
+          "gold": "transfer_not_received_by_recipient",
+          "predicted": "transfer_timing",
+          "count": 2
+        },
+        {
+          "gold": "supported_cards_and_currencies",
+          "predicted": "top_up_by_cash_or_cheque",
+          "count": 2
+        }
+      ],
+      "device_name": "NVIDIA GeForce RTX 3090"
+    },
+    "bert-finetune": {
+      "started_utc": "2026-11-29T06:53:51+00:00",
+      "device": "cuda",
+      "seconds": {
+        "fit": 167.94503303337842,
+        "total": 174.08549279440194
+      },
+      "model": {
+        "model": "BertForSequenceClassification",
+        "strategy": "full fine-tuning, final epoch",
+        "trainable_parameters": 109541453,
+        "epochs": 5,
+        "batch_size": 32,
+        "max_length": 128,
+        "optimizer": "AdamW",
+        "learning_rate": 3e-05,
+        "weight_decay": 0.01,
+        "schedule": "linear decay after linear warmup",
+        "warmup_steps": 140,
+        "optimizer_steps": 1405,
+        "max_grad_norm": 1.0,
+        "precision": "bf16 autocast"
+      },
+      "temperature": 0.705138539131418,
+      "report_sha256": "ce07d88fbd9e9b4345d7d9ce0e669dc6e1219ccbf297d97ac66a94f15a8fb27f",
+      "metrics": {
+        "dev": {
+          "n": 537,
+          "correct": 481,
+          "raw": {
+            "accuracy": 0.8957169459962756,
+            "macro_f1": 0.8715491105967659,
+            "nll": 0.44084717000998075,
+            "brier": 0.15212797345122164,
+            "ece": 0.09995122397295987
+          },
+          "calibrated": {
+            "accuracy": 0.8957169459962756,
+            "macro_f1": 0.8715491105967659,
+            "nll": 0.3573175178779068,
+            "brier": 0.1442626969089855,
+            "ece": 0.03750470219166514
+          }
+        },
+        "test": {
+          "n": 3080,
+          "correct": 2835,
+          "raw": {
+            "accuracy": 0.9204545454545454,
+            "macro_f1": 0.9203841890783717,
+            "nll": 0.4242915564286902,
+            "brier": 0.14511515509654915,
+            "ece": 0.12012955945262083
+          },
+          "calibrated": {
+            "accuracy": 0.9204545454545454,
+            "macro_f1": 0.9203841890783717,
+            "nll": 0.3315369379249906,
+            "brier": 0.12755217025562324,
+            "ece": 0.01501781550185976
+          }
+        }
+      },
+      "dev_confusions": [
+        {
+          "gold": "wrong_exchange_rate_for_cash_withdrawal",
+          "predicted": "card_payment_wrong_exchange_rate",
+          "count": 2
+        },
+        {
+          "gold": "card_arrival",
+          "predicted": "card_delivery_estimate",
+          "count": 1
+        },
+        {
+          "gold": "card_linking",
+          "predicted": "lost_or_stolen_card",
+          "count": 1
+        }
+      ],
+      "device_name": "NVIDIA GeForce RTX 3090"
+    }
+  },
+  "paired_test_counts": [
+    {
+      "left": "tfidf",
+      "right": "bert",
+      "both_correct": 2560,
+      "left_only": 172,
+      "right_only": 146,
+      "both_wrong": 202
+    },
+    {
+      "left": "tfidf",
+      "right": "bert-finetune",
+      "both_correct": 2641,
+      "left_only": 91,
+      "right_only": 194,
+      "both_wrong": 154
+    },
+    {
+      "left": "bert",
+      "right": "bert-finetune",
+      "both_correct": 2620,
+      "left_only": 86,
+      "right_only": 215,
+      "both_wrong": 159
+    }
+  ]
+}
