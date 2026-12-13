@@ -82,8 +82,11 @@ def batch_loss(
 ) -> tuple[torch.Tensor, int]:
     total = scores.new_zeros(())
     for kind in sorted(set(kinds)):
-        idx = torch.tensor([i for i, k in enumerate(kinds) if k == kind], device=scores.device)
-        s, m, t = scores[idx], mask[idx], targets[idx]
+        if kinds.count(kind) == len(kinds):
+            s, m, t = scores, mask, targets
+        else:
+            idx = torch.tensor([i for i, k in enumerate(kinds) if k == kind], device=scores.device)
+            s, m, t = scores[idx], mask[idx], targets[idx]
         if kind in SOFTMAX_TYPES:
             logp = torch.log_softmax(s.masked_fill(~m, float("-inf")), dim=-1).masked_fill(~m, 0.0)
             loss = -(t * logp).sum(-1)

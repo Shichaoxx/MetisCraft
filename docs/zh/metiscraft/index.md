@@ -1,26 +1,63 @@
 # MetisCraft 开发手册
 
-MetisCraft 用一份配方组织决策模型的数据、训练、校准与评测。已有模型的运行目录时，可以直接从下方的预测与服务开始。
+同一条客服消息可以产生两道题。分给哪个队列用 `choice`，是否紧急用 `noul`。MetisCraft 用一份 YAML 配方把这两类判断的训练、校准和评测连起来，产物既能处理 JSONL，也能接收 HTTP 请求。[查看完整请求与实测响应](../cookbook/decision.md)
+
+<nav class="manual-start" aria-label="按手头材料选择入口">
+  <a href="../cookbook/first-model.md"><small>第一次使用</small>在 CPU 上跑通流程</a>
+  <a href="../cookbook/own-task.md"><small>已有标注数据</small>训练自己的模型</a>
+  <a href="../serving.md"><small>已有运行目录</small>加载产物并预测</a>
+</nav>
+
+## 安装与首次运行
+
+按[安装说明](../installation.md)选择环境。运行 `metiscraft --version` 核对安装包。使用源码时还要记录 `git rev-parse HEAD`，因为不同提交可能显示相同的包版本。
+
+- **正式版 0.1.0** 支持答案 token、标量头的列表与独立候选布局。[CPU 教程](../cookbook/first-model.md)用随机微型基座完成两步训练，验证从导入数据到服务调用的流程。
+- **主线源码 0.2.0rc1** 还支持 JevForge 提示与 Kev 指针头。[成对实验](../../../recipes/banking77_jevlike/README.md)依赖配套源码和本地数据准备脚本。复跑时采用同一提交的代码和配方。
+
+## 数据、训练与校准
 
 ![一份配方：从封存输入到哈希绑定产物与受控服务](../../visuals/figures/atlas-system-lifecycle.zh.svg)
 
 [浅色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.dark.svg)
 
-## 安装与首次运行
+| 步骤 | 操作 | 检查点 |
+|---|---|---|
+| 01　定义任务 | 在 [Record](../data.md) 中写明问题、候选和监督 | 同一条消息的两道题共用分组，保留各自的 `id` 和 `task_id` |
+| 02　准备数据 | 内置数据集用 `data prepare`，本地清单用 `data import` | 执行 `data verify`，用 `data show` 抽查标签与划分 |
+| 03　配置模型 | [准备基座与配方](../training.md)，用 `config show` 检查解析结果 | 核查模型路径、读出、长度上限和微调方式 |
+| 04　训练与校准 | `train` 在 `train` 划分拟合模型，用 `calib` 拟合温度 | 保留运行目录中的配置、数据版本及基座身份 |
+| 05　评测 | 用开发集选方案，冻结后再查看独立测试集 | 对照 `report.md` 中的模型、温度校准和先验结果，回查逐题输出 |
 
-按[安装说明](../installation.md)安装软件。要在 CPU 上跑通一次完整流程，请用 Cookbook 的[首个模型教程](../cookbook/first-model.md)，从准备示例数据走到加载训练产物。
+在 CPU 教程导出的工作区内，完成数据导入后可以先检查配置和样本。下面的命令不会启动训练。
 
-## 数据、训练与校准
+```bash
+metiscraft config show recipe.yaml
+metiscraft data show quickstart --version synthetic-v1 --split train -n 2 --data-root ./data
+```
 
-1. [准备数据](../data.md)。用 Record 描述输入、任务和标签，分别指定训练、校准和评测数据。
-2. [运行训练与评测](../training.md)。设置基座与读出方式，用校准集拟合温度，在评测集上读指标。需要查某个配置项时，见[配方字段](../../cookbook/recipe-reference.md)。
+`config show` 解析配方、覆盖项和路径。在 0.2.0rc1 源码中，可用 [`metiscraft config check recipe.yaml`](../training.md#preflight) 进一步核查本地数据与基座。可用显存需单独确认。正式训练前检查教程遗留的 `train.max_steps`，它会覆盖轮数设置。[选择训练方式](../training.md#finetuning) · [配方字段参考](../../cookbook/recipe-reference.md)
 
 ## 预测与服务
 
-要核对配方采用的读出、训练保存的文件，以及校准如何绑定到产物，见[模型结构与训练产物](model-and-artifacts.md)。
+先找到包含 `artifact/` 的运行目录。校准文件放在相邻的 `calibration/` 中，加载器会校验它与产物的绑定关系。[模型结构与训练产物](model-and-artifacts.md)
 
-[加载与部署产物](../serving.md)介绍如何从运行目录加载模型、批量预测 Record，以及启动 HTTP 服务。`/v1/systemone` 支持 `noul`、`choice` 和 `score`。预测 `multi_label` 时使用标量读出的产物，通过 Python 或 Record JSONL 批量入口调用。
+- **批量文件**　`metiscraft predict` 按输入顺序输出 JSONL。Record 支持全部四种判断，包括多标签。
+- **Python**　用 `Predictor.load` 加载一次，随后调用 `predict_records`。查看每条输出的原始分数、概率、决策和校准回退信息。
+- **HTTP**　安装 `serve` 依赖组后用 `metiscraft serve` 启动服务。`/v1/systemone` 支持 `noul`、`choice` 和 `score`。多任务模型需要将问题名映射到训练时的任务 ID。
+
+[预测命令与任务映射](../serving.md) · [字段语义和 Python 示例](../interfaces.md#predict-example) · [原理与张量](../tensor-analysis/index.md)
+
+## 常见问题 { #troubleshooting }
+
+| 现象 | 建议处理 |
+|---|---|
+| 配方拒绝 `pointer` 或 `jevforge` | 对照[版本差异](../compatibility.md#source-features)，核查正在使用的包和配方是否来自同一提交 |
+| 导入提示已有版本或跨划分重叠 | 比对清单、输入哈希与分组，修正划分后用新版本导入，保留历史数据 |
+| 输入超长或显存不足 | 先核查候选是否放得下，再减小微批量。独立候选布局按每题的候选数展开序列 |
+| 基座迁移后无法加载 | 用 `--base-path` 指向内容完全相同的封存目录，核对权重、分词器与来源文件 |
+| Python 和 HTTP 的等级分不同 | Record 取概率最大的等级下标，HTTP 取从零开始的等级下标期望。先对齐任务、候选顺序和概率 |
 
 ## 技术参考
 
-[接口与产物约定](../interfaces.md)列出判断类型、返回字段和 Python 入口。[兼容范围](../compatibility.md)说明环境和产物版本要求，[能力边界](../limitations.md)说明当前版本适用的场景。
+[接口与产物约定](../interfaces.md) · [运行环境与兼容范围](../compatibility.md) · [能力边界](../limitations.md) · [版本变更](../../../CHANGELOG_zh.md)

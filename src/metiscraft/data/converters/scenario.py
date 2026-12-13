@@ -18,14 +18,8 @@ from collections.abc import Iterator
 from typing import Any
 
 from metiscraft.data.converters import Converter, ConverterContext, register
-from metiscraft.data.converters.common import (
-    class_names,
-    iter_parquet,
-    parquet_files,
-    provenance,
-    read_card,
-)
-from metiscraft.data.jev import request_to_records
+from metiscraft.data.converters.common import parquet_rows, provenance, split_labels
+from metiscraft.data.jev import parse_questions, records_from_questions
 
 
 def _table(
@@ -52,19 +46,17 @@ class LabelMapping(Converter):
 
     def _plan(self, ctx: ConverterContext):
         p = ctx.entry.params
-        names = class_names(read_card(ctx.raw_dir), p["label_field"], ctx.entry.config)
+        names = split_labels(ctx, p["label_field"])
         questions: dict[str, dict[str, Any]] = {}
-        rules: dict[str, tuple[str, Any]] = {}
+        rules: dict[str, dict[str, Any]] = {}
         for qname, spec in p["questions"].items():
             kind = spec["type"]
             jev: dict[str, Any] = {"type": kind, "instructions": spec["instructions"]}
-            if kind == "choice":
-                jev["criteria"] = dict(spec["criteria"])
-                rules[qname] = ("table", _table(qname, spec["map"], names, set(jev["criteria"])))
-            elif kind == "score":
-                jev["criteria"] = list(spec["criteria"])
-                levels = {str(i) for i in range(len(jev["criteria"]))}
-                rules[qname] = ("table", _table(qname, spec["map"], names, levels))
+            if kind in {"choice", "score"}:
+                criteria = (dict if kind == "choice" else list)(spec["criteria"])
+                jev["criteria"] = criteria
+                answers = set(criteria) if kind == "choice" else set(map(str, range(len(criteria))))
+                rules[qname] = _table(qname, spec["map"], names, answers)
             elif kind == "noul":
                 true_for = set(spec.get("true_for", []))
                 unknown = true_for - set(names)
@@ -72,28 +64,20 @@ class LabelMapping(Converter):
                     raise ValueError(
                         f"{qname}: true_for names unknown source labels {sorted(unknown)}"
                     )
-                rules[qname] = ("true_for", true_for)
+                rules[qname] = {name: name in true_for for name in names}
             else:
                 raise ValueError(f"{qname}: unsupported question type {kind!r}")
             questions[qname] = jev
-        return names, questions, rules
+        return names, parse_questions(questions), rules
 
     def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
         names, questions, rules = self._plan(ctx)
-        p = ctx.entry.params
-        for i, row in enumerate(iter_parquet(parquet_files(ctx, split), ctx.max_rows)):
+        task, p = ctx.entry.name, ctx.entry.params
+        for i, row in enumerate(parquet_rows(ctx, split)):
             source = names[row[p["label_field"]]]
-            gold = {}
-            for qname, (how, rule) in rules.items():
-                label = rule[source] if how == "table" else source in rule
-                gold[qname] = {"type": questions[qname]["type"], "label": label}
+            gold = {name: {"label": rule[source]} for name, rule in rules.items()}
             base = provenance(ctx, self, split, i, "", extra={"source_label": source})
-            records = request_to_records(
-                {"state": row[p["text_field"]], "questions": questions},
-                task_id=ctx.entry.name,
-                request_id=f"{ctx.entry.name}:{split}:{i}",
-                gold=gold,
-                provenance=base,
-            )
-            for record in records:
+            for record in records_from_questions(
+                row[p["text_field"]], *questions, task, f"{task}:{split}:{i}", gold, base
+            ):
                 yield record.model_dump(mode="json", exclude_none=True)

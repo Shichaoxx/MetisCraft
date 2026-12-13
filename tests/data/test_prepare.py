@@ -168,10 +168,24 @@ def test_registry_entries_are_consistent():
     assert {e.tier for e in registry.values()} == {"must", "optional", "eval_only"}
 
 
-def test_vertical_scenario_mapping(data_root, tmp_path):
+def test_vertical_scenario_mapping(data_root, tmp_path, monkeypatch):
+    from collections import Counter
+
+    from metiscraft.data import jev
+
+    parsed = Counter()
+    parse = jev.question_from_jev
+
+    def count(name, spec):
+        parsed[name] += 1
+        return parse(name, spec)
+
+    monkeypatch.setattr(jev, "question_from_jev", count)
     dv = prepare_dataset(
         "banking77_support", data_root, fetcher=fake_fetcher, staging_parent=tmp_path
     )
+    # 训练、测试各解析一遍。Parse each question once per upstream split.
+    assert parsed == {"queue": 2, "urgent": 2}
     rows = dv.load("train") + dv.load("test")
     by_group = {}
     for row in rows:
@@ -233,3 +247,40 @@ def test_tev1_records_keep_the_upstream_order(data_root, tmp_path):
     policy = rows["tev1:policy:train:0"]["input"]["context"]["state"]
     assert list(policy) == ["record", "policy"]
     assert list(policy["record"].items()) == [("order_value_usd", 0), ("item_unopened", None)]
+
+
+def test_partial_fetch_never_appears_as_a_version(data_root):
+    def interrupt(entry, root, raw):
+        (raw / "partial.jsonl").write_text("unfinished")
+        raise InterruptedError("fetch interrupted")
+
+    with pytest.raises(InterruptedError):
+        prepare_dataset("sst5", data_root, fetcher=interrupt)
+    assert not list((data_root / "sst5").iterdir())
+    dataset = prepare_dataset("sst5", data_root, fetcher=fake_fetcher)
+    assert dataset.verify() > 0 and dataset.load("train")
+    assert not (dataset.raw_dir / "partial.jsonl").exists()
+    assert prepare_dataset("sst5", data_root, fetcher=interrupt) == dataset
+
+
+def test_carving_hashes_once_per_row_and_preserves_boundaries(monkeypatch):
+    from metiscraft.data import prepare
+
+    entry = prepare.get_entry("banking77")
+    f = entry.carve_fraction
+    rows = [{"bucket": x} for x in [2 * f, 0.0, f, 0.999, f / 2]]
+    seen = []
+
+    def bucket(row):
+        seen.append(row)
+        return row["bucket"]
+
+    monkeypatch.setattr(prepare, "bucket", bucket)
+    splits, _ = prepare.assign_roles(entry, {"train": rows, "test": []})
+    assert seen == rows
+    assert splits == {
+        "train": [rows[0], rows[3]],
+        "calib": [rows[1], rows[4]],
+        "dev": [rows[2]],
+        "test": [],
+    }

@@ -9,8 +9,9 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-SPLIT_KEYS = ("train", "val", "calib", "dev", "test", "eval_only")
-ROLES = ("train", "calib", "dev", "test", "eval_only")
+from metiscraft.data.store import ROLES
+
+SPLIT_KEYS = ("train", "val", *ROLES[1:])
 
 
 class DatasetEntry(BaseModel):

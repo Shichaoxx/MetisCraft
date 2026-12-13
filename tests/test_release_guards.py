@@ -360,3 +360,41 @@ def test_task_temperatures_are_actually_fitted_and_remain_bound_to_the_artifact(
     assert loaded["temperatures"] == fitted["temperatures"]
     assert loaded["fitted_on"] == "calib"
     assert loaded["parent_artifact_sha256"] == artifact_sha(artifact)
+
+
+def test_config_check_verifies_inputs_without_loading_or_writing(
+    tmp_path, sealed_base, forbid_model_loading, capsys
+):
+    from metiscraft.cli import main
+    from metiscraft.data.prepare import prepare_dataset
+    from tests.data.fixtures import fake_fetcher
+
+    data, runs = tmp_path / "data", tmp_path / "runs"
+    dv = prepare_dataset("banking77", data, fetcher=fake_fetcher, staging_parent=tmp_path)
+    recipe = tmp_path / "example.yaml"
+    recipe.write_text(
+        yaml.safe_dump(
+            {
+                "task": "test",
+                "data": {"dataset": dv.name},
+                "paths": {"data_root": str(data), "runs_root": str(runs)},
+                "model": {"base": str(sealed_base)},
+                "readout": {"kind": "answer_token"},
+            }
+        )
+    )
+    cmd = ["config", "check", str(recipe)]
+    assert main(cmd) == 0
+    result = capsys.readouterr()
+    assert "resolved_config_sha256" in result.err
+    assert json.loads(result.out) == {
+        "base_sha256": capture_identity(sealed_base)["sha256"],
+        "dataset": f"{dv.name}@{dv.version}",
+        "runs_root": str(runs),
+    }
+    with pytest.raises(ValueError, match="train_split"):
+        main([*cmd, "data.train_split=test"])
+    (sealed_base / "config.json").write_text("{}")
+    with pytest.raises(IntegrityError):
+        main(cmd)
+    assert not runs.exists()

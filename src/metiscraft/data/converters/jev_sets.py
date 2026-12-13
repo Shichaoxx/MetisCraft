@@ -8,22 +8,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from metiscraft.data.contract import (
-    Group,
-    Input,
-    Option,
-    Provenance,
-    Question,
-    Record,
-    Supervision,
-    content_hash,
-)
+from metiscraft.data.contract import Option, Question, Supervision, content_hash
 from metiscraft.data.converters import Converter, ConverterContext, register
-from metiscraft.data.converters.common import (
-    iter_parquet,
-    parquet_files,
-    provenance,
-)
+from metiscraft.data.converters.common import parquet_rows, provenance, sourced_record
 from metiscraft.data.jev import request_to_records
 
 
@@ -35,7 +22,7 @@ class JevRequests(Converter):
     version = "2"
 
     def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
-        for row in iter_parquet(parquet_files(ctx, split), ctx.max_rows):
+        for row in parquet_rows(ctx, split):
             request = {"state": json.loads(row["state"]), "questions": json.loads(row["questions"])}
             gold = json.loads(row["gold"]) if row.get("gold") else None
             base = provenance(
@@ -60,30 +47,23 @@ class JevRequests(Converter):
 
 
 def _flat_question(kind: str, options: list[str], target: list[float], parse_described: bool):
-    """Build (question, label, soft) from one flat row; returns None for unsupported rows."""
-    if kind == "choice":
-        if parse_described:
-            parsed = [o.split(": ", 1) if ": " in o else [o, ""] for o in options]
-            names = [name for name, _ in parsed]
-            if len(set(names)) == len(names):
-                opts = [Option(id=n, text=d or None) for n, d in parsed]
-            else:
-                opts = [Option(id=str(i), text=o) for i, o in enumerate(options)]
-        else:
-            if len(set(options)) != len(options):
-                return None
-            opts = [Option(id=o) for o in options]
-        question = Question(type="choice", options=opts)
-        return question, None, target
-    if kind == "score":
-        question = Question(
-            type="score", levels=[Option(id=str(i), text=o) for i, o in enumerate(options)]
-        )
-        return question, None, target
+    """软标签不生成硬标签，跳过不支持的题目。Keep soft-only labels and skip unsupported rows."""
     if kind == "noul":
-        p_true = target[-1]
-        return Question(type="noul"), None, [p_true]
-    return None
+        return Question(type="noul"), None, [target[-1]]
+    if kind == "score":
+        levels = [Option(id=str(i), text=o) for i, o in enumerate(options)]
+        return Question(type="score", levels=levels), None, target
+    if kind != "choice":
+        return None
+    if parse_described:
+        opts = [Option(id=n, text=d or None) for n, _, d in (o.partition(": ") for o in options)]
+        if len({o.id for o in opts}) != len(opts):
+            opts = [Option(id=str(i), text=o) for i, o in enumerate(options)]
+    else:
+        if len(set(options)) != len(options):
+            return None
+        opts = [Option(id=o) for o in options]
+    return Question(type="choice", options=opts), None, target
 
 
 class _FlatRows(Converter):
@@ -93,18 +73,13 @@ class _FlatRows(Converter):
 
     parse_described = False
 
-    def state(self, row: dict[str, Any]) -> Any:
-        raise NotImplementedError
-
-    def keep(self, ctx: ConverterContext, split: str, row: dict[str, Any]) -> bool:
-        return True
-
-    def extra(self, row: dict[str, Any]) -> dict[str, Any]:
-        return {}
+    extra_fields: tuple[str, ...] = ()
 
     def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
-        for i, row in enumerate(iter_parquet(parquet_files(ctx, split), ctx.max_rows)):
-            if not self.keep(ctx, split, row):
+        key = "train_filter" if split == ctx.entry.splits.get("train") else "eval_filter"
+        rules = ctx.entry.params.get(key) or {}
+        for i, row in enumerate(parquet_rows(ctx, split)):
+            if any(row.get(field) not in allowed for field, allowed in rules.items()):
                 ctx.stats[f"{split}:filtered"] += 1
                 continue
             target = [float(x) for x in row["target"]]
@@ -117,28 +92,16 @@ class _FlatRows(Converter):
             if built is None:
                 ctx.stats[f"{split}:unsupported"] += 1
                 continue
-            question, label, soft = built
-            state = self.state(row)
-            record = Record(
-                id=f"{ctx.entry.name}:{row['id']}",
-                task_id=f"{ctx.entry.name}/{row['source']}",
-                input=Input(query=row["question"], context={"state": state}),
-                question=question,
-                group=Group(id=row["group_id"], split_key=row["group_id"]),
-                supervision=Supervision(
-                    has_hard_label=soft is None, kind=question.type, labels=label, soft=soft
-                ),
-                provenance=Provenance(
-                    **provenance(
-                        ctx,
-                        self,
-                        split,
-                        row.get("original_line_number", row.get("source_index", i)),
-                        content_hash(state),
-                        label_form="hard" if soft is None else "soft",
-                        extra={"source": row["source"], **self.extra(row)},
-                    )
-                ),
+            question, _, soft = built
+            state = json.loads(row["state_json"]) if self.parse_described else row["state"]
+            extra = {key: row.get(key) for key in ("source", *self.extra_fields)}
+            index = row.get("original_line_number", row.get("source_index", i))
+            origin = provenance(
+                ctx, self, split, index, content_hash(state), label_form="soft", extra=extra
+            )
+            supervision = Supervision(has_hard_label=False, kind=question.type, soft=soft)
+            record = sourced_record(
+                ctx, row, state, question, supervision, origin, split_key=row["group_id"]
             )
             yield record.model_dump(mode="json", exclude_none=True)
 
@@ -150,29 +113,10 @@ class OpenJev(_FlatRows):
     name = "open_jev"
     parse_described = True
 
-    def state(self, row: dict[str, Any]) -> Any:
-        return json.loads(row["state_json"])
-
 
 @register
 class TasksourceJev(_FlatRows):
-    """tasksource-jev: options are bare names; noul targets are [p_true]."""
+    """tasksource-jev 提供裸选项名和单值概率。Bare names and a single noul probability."""
 
     name = "tasksource_jev"
-
-    def state(self, row: dict[str, Any]) -> Any:
-        return row["state"]
-
-    def keep(self, ctx: ConverterContext, split: str, row: dict[str, Any]) -> bool:
-        params = ctx.entry.params
-        key = "train_filter" if split == ctx.entry.splits.get("train") else "eval_filter"
-        rules = params.get(key) or {}
-        return all(row.get(field) in allowed for field, allowed in rules.items())
-
-    def extra(self, row: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "variant": row.get("variant"),
-            "license": row.get("license"),
-            "license_use": row.get("license_use"),
-            "example_id": row.get("example_id"),
-        }
+    extra_fields = ("variant", "license", "license_use", "example_id")

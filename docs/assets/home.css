@@ -270,3 +270,99 @@
 .md-typeset .specimen-probabilities dt,
 .md-typeset .specimen-probabilities dd { margin: 0; }
 .md-typeset .specimen-probabilities dd + dt { margin-top: .25rem; }
+
+/* 首页索引沿用章节编号。Mirror the numbered chapter navigation. */
+.home-actions { counter-reset: section; }
+.md-typeset .home-actions strong::before {
+  counter-increment: section;
+  content: counter(section, decimal-leading-zero);
+  color: var(--metis-link);
+  font: 500 .64rem var(--md-code-font);
+  margin-inline-end: .7rem;
+  vertical-align: .16em;
+}
+.md-typeset .home-hero + h2,
+.md-typeset .home-hero ~ h2 { margin-block: 2.2rem .8rem; text-wrap: balance; }
+.md-typeset .home-specimen {
+  background: linear-gradient(135deg, var(--metis-panel), var(--metis-paper));
+  border-radius: .2rem;
+}
+.md-typeset .home-study {
+  font-size: .76rem;
+  padding: clamp(.75rem, 2.4cqw, 1.4rem);
+  border-block: 1px solid var(--metis-rule);
+  font-variant-numeric: tabular-nums;
+  background: var(--metis-panel);
+}
+.home-study fieldset { margin: 0 0 1rem; min-width: 0; border: none; padding: 0; }
+.home-study legend { padding: 0; color: var(--metis-muted); margin-bottom: .45rem; }
+.home-study label {
+  display: inline-flex;
+  align-items: center;
+  padding: .38rem .52rem;
+  margin: 0 .22rem .3rem 0;
+  border-radius: .22rem;
+  cursor: pointer;
+  color: var(--metis-ink);
+  background: var(--metis-paper);
+  border: 1px solid var(--metis-rule);
+}
+.home-study label:has(:checked) {
+  font-weight: 600;
+  color: var(--metis-link);
+  border-color: currentColor;
+  background: var(--metis-tint);
+}
+.home-study input { accent-color: var(--metis-link); margin: 0 .34rem 0 0; }
+.home-study label:focus-within { outline: 2px solid var(--metis-link); outline-offset: 2px; }
+.home-study small { display: block; font-size: .7rem; color: var(--metis-muted); margin-top: .85rem; }
+.paired-row {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) 4.25rem 2.4rem;
+  align-items: center;
+  gap: .6rem;
+  min-height: 1.85rem;
+}
+.paired-row span:first-of-type {
+  position: relative;
+  height: .58rem;
+  background: linear-gradient(to right, var(--metis-blue) var(--correct), var(--metis-rule) var(--correct));
+}
+.paired-row span:first-of-type::after {
+  content: "";
+  position: absolute;
+  left: var(--baseline);
+  inset-block: -.16rem;
+  width: 2px;
+  background: var(--metis-ink);
+}
+.paired-row b { color: var(--metis-link); text-align: end; }
+/* 交互版首屏展示真实对照，案例随后。Lead with the chart and follow with the example. */
+.paired-lead { min-width: 0; padding-block: .8rem; container-type: inline-size; }
+.md-typeset .paired-lead h2 { margin-top: 0; text-wrap: balance; }
+.md-typeset .paired-lead > p:last-child { font-size: .72rem; color: var(--metis-muted); }
+.demo-first + .home-specimen { margin-block: 1.6rem; }
+@container (min-width: 39.01rem) {
+  .home-hero.demo-first { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+  .demo-first + .home-specimen { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+  .demo-first + .home-specimen > * { grid-column: 1; }
+  .demo-first + .home-specimen > :is(.choice-readout, p:has(.choice-readout)) {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+}
+@container (max-width: 39rem) {
+  .home-hero.demo-first { gap: .55rem; }
+  .demo-first .home-intro { display: contents; }
+  .demo-first .home-intro > :not(.home-eyebrow, h1) { order: 1; }
+  .md-typeset .home-eyebrow { text-wrap: balance; }
+}
+@container (max-width: 24rem) {
+  .paired-row { grid-template-columns: auto 1fr auto; gap: .25rem; padding-block: .42rem; }
+  .paired-row span:first-of-type { grid-row: 2; grid-column: 1 / -1; }
+  .paired-row span:last-of-type { text-align: end; margin-inline-end: .6rem; }
+  .md-typeset .home-actions a { gap: .28rem; }
+  .md-typeset .home-actions strong { font-size: .92rem; }
+  .md-typeset .home-actions span { font-size: .68rem; }
+}

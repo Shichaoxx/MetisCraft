@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -20,8 +19,8 @@ def resolve_base(base: str, paths: Paths) -> str:
     candidate = Path(base).expanduser()
     if candidate.is_absolute() and candidate.exists():
         return str(candidate)
-    if paths.models_root is not None and (Path(paths.models_root) / base).exists():
-        return str(Path(paths.models_root) / base)
+    if paths.models_root is not None and (paths.models_root / base).exists():
+        return str(paths.models_root / base)
     if candidate.exists():
         return str(candidate.resolve())
     return base
@@ -35,9 +34,8 @@ def base_identity(path: str) -> dict[str, Any]:
     source = root / "SOURCE.json"
     if source.is_file():
         info["source"] = json.loads(source.read_text(encoding="utf-8"))
-    config = root / "config.json"
-    if config.is_file():
-        info["config_sha256"] = hashlib.sha256(config.read_bytes()).hexdigest()
+    if config_hash := info["identity"].get("files", {}).get("config.json"):
+        info["config_sha256"] = config_hash
     license_file = next((p for p in (root / "LICENSE", root / "LICENSE.txt") if p.is_file()), None)
     if license_file is not None:
         info["license_file"] = license_file.name
@@ -57,8 +55,7 @@ def apply_finetune(model: nn.Module, ft: FinetuneConfig) -> nn.Module:
         )
         return get_peft_model(model, config)
     if ft.kind == "frozen":
-        for p in model.parameters():
-            p.requires_grad_(False)
+        model.requires_grad_(False)
     return model
 
 

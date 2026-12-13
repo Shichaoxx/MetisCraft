@@ -15,21 +15,23 @@ import torch
 from metiscraft.config import ReadoutConfig
 from metiscraft.data.contract import Record
 from metiscraft.judgments import answer_index, target_vector
-from metiscraft.modeling.prompts import Encoded, PromptBuilder, choices_of
+from metiscraft.modeling.prompts import Encoded, PromptBuilder
 
 
 def left_pad(seqs: Sequence[list[int]], pad_id: int):
-    width = max(len(s) for s in seqs)
-    ids = torch.full((len(seqs), width), pad_id, dtype=torch.long)
-    mask = torch.zeros((len(seqs), width), dtype=torch.long)
-    offsets = []
-    for i, seq in enumerate(seqs):
-        off = width - len(seq)
-        ids[i, off:] = torch.tensor(seq, dtype=torch.long)
-        mask[i, off:] = 1
-        offsets.append(off)
-    position_ids = (mask.cumsum(-1) - 1).clamp(min=0)
-    return ids, mask, position_ids, offsets
+    width = max(map(len, seqs))
+    offsets = [width - len(seq) for seq in seqs]
+    ids = torch.tensor(
+        [[pad_id] * off + seq for off, seq in zip(offsets, seqs, strict=True)], dtype=torch.long
+    )
+    positions = torch.arange(width) - torch.tensor(offsets)[:, None]
+    return ids, (positions >= 0).long(), positions.clamp_min(0), offsets
+
+
+def _columns(rows: list[list]) -> torch.Tensor:
+    """候选按原顺序右补零，真假位由 mask 标记。Right-pad candidate columns, preserving order."""
+    width = max(map(len, rows))
+    return torch.tensor([row + [0] * (width - len(row)) for row in rows])
 
 
 def to_device(batch: dict[str, Any], device: torch.device) -> dict[str, Any]:
@@ -66,67 +68,43 @@ class Collator:
             return self.builder.answer_token(record)
         if r.layout == "pairs":
             return self.builder.candidate_pairs(record)
-        n = len(choices_of(record))
         order = None
-        if self.train and r.shuffle_train and n > 1:
-            order = list(range(n))
+        if self.train and r.shuffle_train and (size := record.target_size()) > 1:
+            order = list(range(size))
             self.rng.shuffle(order)
-        if r.kind == "pointer":
-            return self.builder.kev(record, order)
-        return self.builder.candidate_list(record, order)
+        build = self.builder.kev if r.kind == "pointer" else self.builder.candidate_list
+        return build(record, order)
 
-    def __call__(self, rows: Sequence[dict[str, Any] | Record]) -> dict[str, Any]:
+    def __call__(self, rows: Sequence[dict[str, Any] | Record], *, targets=True) -> dict[str, Any]:
         records = [r if isinstance(r, Record) else Record.model_validate(r) for r in rows]
         encoded = [self.encode(r) for r in records]
         sizes = [r.target_size() for r in records]
-        n, k = len(records), max(sizes)
-        mask = torch.zeros((n, k), dtype=torch.bool)
-        for i, size in enumerate(sizes):
-            mask[i, :size] = True
+        mask = torch.arange(max(sizes)) < torch.tensor(sizes)[:, None]
         batch: dict[str, Any] = {
             "mask": mask,
             "kinds": [r.question.type for r in records],
             "ids": [r.id for r in records],
         }
         if self.readout.kind == "candidate_scalar" and self.readout.layout == "pairs":
-            seqs, rows_, cols = [], [], []
-            for i, enc in enumerate(encoded):
-                for j, seq in enumerate(enc.pairs):
-                    seqs.append(seq)
-                    rows_.append(i)
-                    cols.append(j)
-            ids, am, pos, _ = left_pad(seqs, self.pad_id)
-            batch.update(
-                input_ids=ids,
-                attention_mask=am,
-                position_ids=pos,
-                pair_row=torch.tensor(rows_, dtype=torch.long),
-                pair_col=torch.tensor(cols, dtype=torch.long),
-            )
+            # 组批在 CPU 上完成，非零坐标与逐题展开的候选顺序相同。
+            # The CPU mask's row-major coordinates match the flattened candidate order.
+            seqs = [pair for e in encoded for pair in e.pairs]
+            batch["pair_row"], batch["pair_col"] = mask.nonzero(as_tuple=True)
         else:
             seqs = [e.input_ids for e in encoded]
             if self.completion:
                 answers = [e.codes[answer_index(r)] for r, e in zip(records, encoded, strict=True)]
                 seqs = [s + [a] for s, a in zip(seqs, answers, strict=True)]
                 batch["answer_ids"] = torch.tensor([[a, self.eos_id] for a in answers])
-            ids, am, pos, offsets = left_pad(seqs, self.pad_id)
-            batch.update(input_ids=ids, attention_mask=am, position_ids=pos)
-            if self.readout.kind == "answer_token":
-                width = max(len(e.codes) for e in encoded)
-                codes = torch.zeros((n, width), dtype=torch.long)
-                for i, enc in enumerate(encoded):
-                    codes[i, : len(enc.codes)] = torch.tensor(enc.codes, dtype=torch.long)
-                batch["codes"] = codes
-                batch["noul_rows"] = torch.tensor([e.kind == "noul" for e in encoded])
-            else:
-                positions = torch.zeros((n, k), dtype=torch.long)
-                for i, (enc, off) in enumerate(zip(encoded, offsets, strict=True)):
-                    positions[i, : len(enc.positions)] = torch.tensor(enc.positions) + off
-                batch["positions"] = positions
-        if all(r.supervision is not None for r in records):
-            targets = torch.zeros((n, k))
-            for i, r in enumerate(records):
-                vec = target_vector(r, self.ordinal_sigma)
-                targets[i, : len(vec)] = torch.tensor(vec)
-            batch["targets"] = targets
+        ids, am, pos, offsets = left_pad(seqs, self.pad_id)
+        batch.update(input_ids=ids, attention_mask=am, position_ids=pos)
+        if self.readout.kind == "answer_token":
+            batch["codes"] = _columns([e.codes for e in encoded])
+            batch["noul_rows"] = torch.tensor([e.kind == "noul" for e in encoded])
+        elif "pair_row" not in batch:
+            batch["positions"] = _columns(
+                [[p + off for p in e.positions] for e, off in zip(encoded, offsets, strict=True)]
+            )
+        if targets and all(r.supervision is not None for r in records):
+            batch["targets"] = _columns([target_vector(r, self.ordinal_sigma) for r in records])
         return batch

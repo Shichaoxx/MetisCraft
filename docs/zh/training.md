@@ -113,6 +113,52 @@ metiscraft train recipe.yaml
 温度只拟合 `calib`，评测使用 `dev`、`test` 或 `eval_only`。校准不能保证分布变化后的
 概率仍然可靠。
 
+## 训练前检查 { #preflight }
+
+**仅适用于 0.2.0rc1 源码。** 在 CPU 教程中执行完 `prepare.py` 和 `data import` 后运行以下命令。第二条用与 `config show` 相同的点号语法临时覆盖微批量，原始配方保持不变。
+
+```bash
+metiscraft config check recipe.yaml
+metiscraft config check recipe.yaml train.batch_size=2
+```
+
+程序核对本地数据集校验和、划分用途和输入重叠，检查基座内容身份，确认已配置运行根目录。成功时标准输出为 JSON，含 `dataset`、`base_sha256` 与 `runs_root`。解析后的配置摘要写入标准错误。此命令会读取封存文件计算哈希，无需下载或加载模型。输出目录的写权限、可用空间和显存仍需另外核实。正式版 0.1.0 可分别使用 `config show` 和 `data verify` 检查配置与数据文件。
+
+## 选择微调方式与并行度 { #finetuning }
+
+| `model.finetune.kind` | 更新哪些参数 | 适合做什么 |
+|---|---|---|
+| `lora` | 适配器与可训练读出头 | 用较少可训练参数适配基座，保留原始基座以便加载 |
+| `full` | 整个参与计算的基座与读出头 | 在内存允许时与 LoRA 做对照，需要另存完整模型 |
+| `frozen` | 仅训练新增的标量头或指针头 | 检查固定表示能否分开目标类别。答案 token 没有新增头，冻结后无可训练参数 |
+
+主线对文本选择题提供两种额外组合。JevForge 使用 `candidate_scalar`、`layout: pairs` 和 `prompt.style: jevforge`。Kev 使用 `pointer`、`layout: list` 和 `prompt.style: kev`，并要求分词器能把五个标记各编码为不同的单 token。[对照版本](compatibility.md#source-features) · [查看三份可运行配置](../../recipes/banking77_jevlike/README.md)
+
+单机分布式训练可按下例启动两个进程。先确认两份模型的设备、内存与共享输出位置。每个进程各处理一个微批，主进程负责写入产物、校准和评测报告。
+
+```bash
+torchrun --standalone --nproc-per-node 2 -m metiscraft train recipe.yaml
+```
+
+完整更新的目标题数为 `batch_size × grad_accum × 进程数`。例如每进程 4 题、累积 2 次、两个进程，每次完整更新使用 16 题。尾批按实际题数归一化。比较不同并行设置时还要记录采样器填充。[分布式生命周期](compatibility.md)
+
+## 阅读评测结果 { #evaluation }
+
+先比较开发集的模型和训练先验，再检查温度拟合对 NLL、Brier、ECE 及任务指标的影响。冻结方案后才评测独立测试集。使用 CPU 教程已生成的 `RUN` 路径和数据目录，下面的命令只评测已有产物。
+
+```bash
+METISCRAFT_DATA_ROOT="$PWD/data" CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 \
+  metiscraft eval "$RUN/artifact" quickstart --version synthetic-v1 --split dev
+```
+
+查看每类指标的分母。缺少可确认的硬标签时，准确率或 F1 可能是 `null`，此时检查硬标签覆盖率和软目标指标。[校准反例与诊断](../cookbook/best-practices.md)
+
+在候选版源码目录中，可以对比两个运行的同一划分。工具先核对数据清单、题目顺序、候选和监督标签，再按题型、校准方式和分母分别列出指标。差值为候选减基线。未定义的指标保留原因。
+
+```bash
+python scripts/compare_runs.py "$BASELINE_RUN" "$CANDIDATE_RUN" --split dev
+```
+
 ## 查看运行记录
 
 | 输出 | 记录内容 |

@@ -83,7 +83,7 @@ def accumulate(
         count = torch.tensor(n_local, device=device)
         dist.all_reduce(count)
         n_global = int(count)
-    loss_sum_total = 0.0
+    loss_sum_total = torch.zeros((), device=device, dtype=torch.float64)
     for i, batch in enumerate(micro):
         batch = to_device(batch, device)
         sync = nullcontext() if (world == 1 or i == len(micro) - 1) else net.no_sync()
@@ -102,8 +102,8 @@ def accumulate(
                     pos_weight=pos_weight,
                 )
             (loss_sum * world / n_global).backward()
-        loss_sum_total += float(loss_sum.detach())
-    return loss_sum_total, n_local
+        loss_sum_total += loss_sum.detach()
+    return float(loss_sum_total), n_local
 
 
 def train_loop(
@@ -140,8 +140,9 @@ def train_loop(
 
     from transformers import get_scheduler
 
-    params = [p for g in param_groups(model, cfg) for p in g["params"]]
-    optimizer = torch.optim.AdamW(param_groups(model, cfg), weight_decay=cfg.weight_decay)
+    groups = param_groups(model, cfg)
+    params = [p for g in groups for p in g["params"]]
+    optimizer = torch.optim.AdamW(groups, weight_decay=cfg.weight_decay)
     scheduler = get_scheduler(
         cfg.scheduler,
         optimizer,

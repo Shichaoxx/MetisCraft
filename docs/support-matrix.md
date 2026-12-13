@@ -26,12 +26,20 @@
 
 ## 第三方项目与固定版本对照
 
+<span id="projects"></span>
+
+2026-12-12 复查了上游公开说明，表中的架构仍按所列固定版本记录。可以通过 [SystemOne 索引](zh/jevlike/index.md#community)按读出和实验证据筛选。
+
+- [Tev1](https://github.com/togethercomputer/tev1) 给出基于原词表头的训练示例，历史作业设置仍有缺口。[JevForge](https://github.com/zwliJay/jev-forge) 介绍了共享前缀的候选分叉，[Kev](https://github.com/jaredpalmer/kev) 说明了指针头与分题执行。这些运行时细节会影响成本，比较速度前要核对具体实现。
+- [JevAny](https://github.com/SimpleJev/JevAny) 另列免训练的 choice-token 方案，可作为两种原生读出之外的对照。[Clef 模型卡](https://huggingface.co/Cloudflare/clef) 说明了联合处理多个问题的结构。这里均未运行上游基准。
+- [jebadiah 上游说明](https://github.com/getainode/jebadiah) 现已列出数据构建步骤和哈希清单，[v2 合成数据集](https://huggingface.co/datasets/frontier-infra/jebadiah-synth-v2) 可查看预览。复现时先核查实际训练所用混合比例和每个数据池的哈希，再对齐测试 ID、模板和答案码。这里只确认页面可用。
+
 下表记录外部项目的固定版本来源及本包适配状态。除明确列出的 Tev1 准确率复现外，机制核对不代表已经训练、导入或复现了这些检查点。
 
 | 项目 | 机制与许可依据 | MetisCraft 状态 |
 |---|---|---|
 | [Tev1][gh-tev1] / [4B weights][hf-tev1] | Qwen3.5-4B + 原 LM head，LoRA SFT；代码 MIT，权重卡未声明许可 | [架构与复现](reproductions/tev1.md)：4B 预定准确率达标；同题逐题核对完成，历史托管训练未恢复 |
-| [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | 答案 token；代码／权重 Apache-2.0 | 同类读出可重训，未复现；合成训练池是否完整公开未核实 |
+| [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | 答案 token；代码／权重 Apache-2.0 | 同类读出可重训，未复现。已找到合成数据页，未核对训练池哈希 |
 | [Hmm][gh-hmm] / [weights][hf-hmm] | 答案 token；代码 MIT，权重 Apache-2.0 | 未复现；仓库不含合成数据与逐题结果 |
 | [JevForge][gh-jevforge] / [weights][hf-jevforge] | 独立候选标量头，代码有 MIT 声明，权重 Apache-2.0 | MetisCraft 的 JevForge 格式与标量 pairs 配方已用于文本选择题，并跑了发布的 0.8B 权重。 |
 | [Kev][gh-kev] / [weights][hf-kev] | pointer，代码与权重 Apache-2.0 | MetisCraft 实现单题指针读出。成对评测也运行了作者发布的 Kev-0.6B。 |

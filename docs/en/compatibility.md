@@ -3,6 +3,19 @@
 This page defines the tested environments, public interfaces and artifact loading rules
 for MetisCraft 0.1.0.
 
+## Source and release features { #source-features }
+
+Check the package with `metiscraft --version`. For a source install, also record `git rev-parse HEAD`. Use matching readout definitions in the training code, recipe and inference loader.
+
+| Use case | Release 0.1.0 | Source 0.2.0rc1 |
+|---|---|---|
+| Configuration and prediction | `config show`, JSONL batch prediction | Adds [preflight checks](training.md#preflight), [streaming prediction](serving.md#streaming) and corrects independent candidate token counts |
+| Base readouts | Answer token, scalar `list` and `pairs` | All original readouts |
+| Independent candidates and pointers | Plain scalar `pairs` | Adds the JevForge prompt and Kev pointer head for text choice questions |
+| Banking77 | Original `rev-18469841` | `rev-18469841-calib-v2` excludes two calibration messages duplicated in test |
+
+The [paired experiment](../../recipes/banking77_jevlike/README_en.md) needs the new recipes and data scripts. Pin the full source revision when rerunning it. The old loader cannot recognize new readouts from YAML alone. Keep existing dataset versions for historical runs and identify the calibration split when [comparing methods](../../recipes/banking77/README_en.md).
+
 ## Runtime and dependency scope
 
 | Area | Validated scope | Boundary |

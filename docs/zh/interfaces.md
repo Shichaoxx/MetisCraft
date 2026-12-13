@@ -21,6 +21,27 @@ HTTP 请求形状沿用 System One 模式；字段同名不代表 confidence 语
 
 训练、校准和评测用途独立，拟合与评测之间的组或输入重叠会被拒绝。`eval_only` 真值只能评测。温度只在校准集拟合，按任务和类型选择，回退信息可检查。校准不保证在分布变化后改善指标。
 
+## 用 Python 检查第一条预测 { #predict-example }
+
+在 [CPU 教程](cookbook/first-model.md)工作区内，将 `RUN` 设为训练命令输出的运行目录，并在当前终端执行 `export RUN`。读取示例 Record 并在 CPU 上加载一次模型。
+
+```python
+import json
+import os
+from pathlib import Path
+
+import torch
+from metiscraft.data.contract import Record
+from metiscraft.serve.predictor import Predictor
+
+model = Predictor.load(Path(os.environ["RUN"]) / "artifact", device=torch.device("cpu"))
+rows = [Record.model_validate_json(line) for line in Path("records.jsonl").read_text().splitlines()]
+result = model.predict_records(rows)[0]
+print(json.dumps({key: result[key] for key in ("id", "decision", "probabilities", "calibration")}))
+```
+
+示例 ID 为 `example`。检查 `calibration` 中选用的温度和回退原因。随机微型模型的预测仅用于验证调用流程。替换成自己的输入时，保留训练任务使用的 `task_id` 与候选 ID。主线的指针读出仅支持文本 `choice`。[支持范围](compatibility.md#source-features)
+
 ## 加载与迁移
 
 产物记录基座权重、配置和 tokenizer 的内容身份。同一内容迁移后可用 `--base-path` 加载；内容改变须被检出。历史身份缺失的旧产物需要显式兼容模式，并保持未验证状态。

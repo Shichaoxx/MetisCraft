@@ -37,9 +37,122 @@
 
 ## 实验配方与结果 { #从一道题到一个应用 }
 
-[Banking77 客服分流](../../../recipes/banking77_support/README.md)从 77 个原始意图构造队列和紧急程度两类标签，记录了数据划分、训练命令和留出集结果。[GoEmotions](../../../recipes/go_emotions/README.md)提供多标签任务的训练配方，同一段文本可对应多个情绪标签。
+按问题选择配方。打开实验名查看数据来源、训练命令、结果与限制，或下载对应的 YAML。8 组实验共 12 份训练配方，示范和对照运行使用不同的训练条件。
 
-[Tev1 4B 复现](../../reproductions/tev1.md)给出两套评测题、与原作者结果的对照，以及训练和校准条件的差异。[配套训练配方](../../../recipes/tev1/README.md)列出重新运行的步骤。
+<div data-recipe-index="">
+<form hidden="hidden" aria-label="筛选训练配方">
+  <label>判断类型<select name="task">
+    <option value="">全部</option>
+    <option value="choice">选择</option>
+    <option value="noul">是非</option>
+    <option value="score">等级</option>
+    <option value="multi_label">多标签</option>
+  </select></label>
+  <label>读出方式<select name="readout">
+    <option value="">全部</option>
+    <option value="answer_token">答案 token</option>
+    <option value="list">标量 · list</option>
+    <option value="pairs">标量 · pairs</option>
+    <option value="pointer">指针</option>
+  </select></label>
+  <label>实验证据<select name="evidence">
+    <option value="">全部</option>
+    <option value="task">任务验证</option>
+    <option value="paired">成对重训</option>
+    <option value="reproduction">准确率复现</option>
+    <option value="control">规模对照</option>
+    <option value="historical">历史记录</option>
+  </select></label>
+  <button type="reset">重置</button>
+  <output aria-live="polite" data-empty="没有匹配的配方。可放宽条件或重置筛选。" data-count="显示 {n} / 12 份配方"></output>
+</form>
+<ul role="list">
+  <li data-recipe="banking77_support" data-task="choice noul" data-readout="list" data-evidence="task">
+    <div><a href="../../../recipes/banking77_support/README.md">客服分流</a><small>同一消息的队列与紧急程度</small></div>
+    <div>标量 · list<small>选择 / 是非</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/banking77_support/qwen3-0.6b-base_candidate-scalar.yaml" download="banking77_support_qwen3-0.6b-base_candidate-scalar.yaml" aria-label="下载 客服分流 标量 · list 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="banking77" data-task="choice" data-readout="answer_token" data-evidence="task">
+    <div><a href="../../../recipes/banking77/README.md">Banking77</a><small>77 个固定意图</small></div>
+    <div>答案 token<small>选择</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/banking77/qwen3-0.6b-base_answer-token.yaml" download="banking77_qwen3-0.6b-base_answer-token.yaml" aria-label="下载 Banking77 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="banking77" data-task="choice" data-readout="list" data-evidence="task">
+    <div><a href="../../../recipes/banking77/README.md">Banking77</a><small>77 个固定意图</small></div>
+    <div>标量 · list<small>选择</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml" download="banking77_qwen3-0.6b-base_candidate-scalar.yaml" aria-label="下载 Banking77 标量 · list 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="clinc150" data-task="choice" data-readout="list" data-evidence="task">
+    <div><a href="../../../recipes/clinc150/README.md">CLINC150</a><small>150 个意图和范围外选项</small></div>
+    <div>标量 · list<small>选择</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/clinc150/qwen3-0.6b-base_candidate-scalar.yaml" download="clinc150_qwen3-0.6b-base_candidate-scalar.yaml" aria-label="下载 CLINC150 标量 · list 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="boolq" data-task="noul" data-readout="answer_token" data-evidence="task">
+    <div><a href="../../../recipes/boolq/README.md">BoolQ</a><small>基于短文判断是非</small></div>
+    <div>答案 token<small>是非</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/boolq/qwen3-0.6b-base_answer-token.yaml" download="boolq_qwen3-0.6b-base_answer-token.yaml" aria-label="下载 BoolQ 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="sst5" data-task="score" data-readout="answer_token" data-evidence="task">
+    <div><a href="../../../recipes/sst5/README.md">SST-5</a><small>五级情感判断</small></div>
+    <div>答案 token<small>等级</small></div>
+    <span>任务验证</span>
+    <a href="../../../recipes/sst5/qwen3-0.6b-base_answer-token.yaml" download="sst5_qwen3-0.6b-base_answer-token.yaml" aria-label="下载 SST-5 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="go_emotions" data-task="multi_label" data-readout="list" data-evidence="historical">
+    <div><a href="../../../recipes/go_emotions/README.md">GoEmotions</a><small>正例加权修复后待重跑</small></div>
+    <div>标量 · list<small>多标签</small></div>
+    <span>历史记录</span>
+    <a href="../../../recipes/go_emotions/qwen3-0.6b-base_candidate-scalar.yaml" download="go_emotions_qwen3-0.6b-base_candidate-scalar.yaml" aria-label="下载 GoEmotions 标量 · list 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="tev1" data-task="choice score" data-readout="answer_token" data-evidence="reproduction">
+    <div><a href="../../../recipes/tev1/README.md">Tev1 · 4B</a><small>主集与迁移集准确率均达标</small></div>
+    <div>答案 token<small>选择 / 等级</small></div>
+    <span>准确率复现</span>
+    <a href="../../../recipes/tev1/qwen3.5-4b_chat-completion.yaml" download="tev1_qwen3.5-4b_chat-completion.yaml" aria-label="下载 Tev1 · 4B 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="tev1" data-task="choice score" data-readout="answer_token" data-evidence="control">
+    <div><a href="../../../recipes/tev1/README.md">Tev1 · 2B</a><small>仅主集准确率达标</small></div>
+    <div>答案 token<small>选择 / 等级</small></div>
+    <span>规模对照</span>
+    <a href="../../../recipes/tev1/qwen3.5-2b_chat-completion.yaml" download="tev1_qwen3.5-2b_chat-completion.yaml" aria-label="下载 Tev1 · 2B 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="banking77_jevlike" data-task="choice" data-readout="answer_token" data-evidence="paired">
+    <div><a href="../../../recipes/banking77_jevlike/README.md">Tev1 · 0.6B</a><small>候选变化 · 对话模板</small></div>
+    <div>答案 token<small>选择</small></div>
+    <span>成对重训</span>
+    <a href="../../../recipes/banking77_jevlike/tev1.yaml" download="banking77_jevlike_tev1.yaml" aria-label="下载 Tev1 · 0.6B 答案 token 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="banking77_jevlike" data-task="choice" data-readout="pairs" data-evidence="paired">
+    <div><a href="../../../recipes/banking77_jevlike/README.md">JevForge · 0.6B</a><small>候选变化 · 独立打分</small></div>
+    <div>标量 · pairs<small>选择</small></div>
+    <span>成对重训</span>
+    <a href="../../../recipes/banking77_jevlike/jevforge.yaml" download="banking77_jevlike_jevforge.yaml" aria-label="下载 JevForge · 0.6B 标量 · pairs 配方 YAML">YAML ↓</a>
+  </li>
+  <li data-recipe="banking77_jevlike" data-task="choice" data-readout="pointer" data-evidence="paired">
+    <div><a href="../../../recipes/banking77_jevlike/README.md">Kev · 0.6B</a><small>候选变化 · 读取选项末位</small></div>
+    <div>指针<small>选择</small></div>
+    <span>成对重训</span>
+    <a href="../../../recipes/banking77_jevlike/kev.yaml" download="banking77_jevlike_kev.yaml" aria-label="下载 Kev · 0.6B 指针 配方 YAML">YAML ↓</a>
+  </li>
+</ul>
+</div>
+
+配方使用本地封存的[预训练基座](../training.md)。主线的 Banking77 配方使用去重后的校准集，成对重训另需[配套源码](../compatibility.md#source-features)。正式版 0.1.0 可从上方 CPU 教程起步。
+
+## 三个值得复查的结果 { #comparisons }
+
+**同一批消息，换一种读出会怎样？** [Banking77](../../../recipes/banking77/README.md) 的 3,080 条测试消息上，答案 token 和列表标量头分别达到 92.8% 和 92.7% 准确率。两份历史配方的输入长度上限不同。比较 TF-IDF、冻结 BERT 和全参 BERT 时还要留意校准集去重前后的差别。
+
+**只改选项描述，答案会变吗？** [成对实验](../../../recipes/banking77_jevlike/README.md)让每条消息经历原题和五种变体。959 条消息中，MetisCraft 重训的 JevForge 从原题答对 926 条降至改写后答对 785 条。三种重训使用相同基座，作者发布的两份权重另作推理对照。
+
+**准确率接近，哪些题还会选错？** [Tev1 4B 复现](../../reproductions/tev1.md)在主集答对 873/1,000，原版答对 880/1,000。两者在 54 题上选择不同。复现记录还列出了迁移集、单种子与训练历史缺失的限制。
+
+[读出与校准最佳实践](../../cookbook/best-practices.md) · [建模原则](../../cookbook/principles.md) · [五分钟张量导览](../tensor-analysis/walkthrough.md)
 
 <div class="cookbook-guide" data-metis-theme="light" data-metis-light-src="../../visuals/figures/metis-guide-chibi.webp" data-metis-light-full-src="../../visuals/figures/metis-guide-chibi.png" data-metis-dark-src="../../visuals/figures/metis-guide-night.webp" data-metis-dark-full-src="../../visuals/figures/metis-guide-night.png" data-metis-light-alt="小墨戴花羽贝雷帽，低头读星图书" data-metis-dark-alt="小墨穿星月礼装，从星图书上抬头仰望" markdown="1">
 

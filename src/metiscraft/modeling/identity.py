@@ -25,24 +25,15 @@ _SOURCE = "SOURCE.json"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _MANIFEST_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)\Z")
 _WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".gguf", ".h5", ".msgpack")
-_TOKENIZER_PAYLOADS = {
-    "tokenizer.json",
-    "tokenizer.model",
-    "spiece.model",
-    "sentencepiece.bpe.model",
-    "tekken.json",
-}
 
 
 def _relative_name(value: Any) -> str:
     """Accept only unambiguous relative POSIX paths, on every host platform."""
+    # 空分段也包含绝对路径开头的斜杠。Empty parts also catch a leading slash.
     if (
         not isinstance(value, str)
-        or not value
-        or "\\" in value
         or re.match(r"^[A-Za-z]:", value)
-        or any(ord(char) < 32 or ord(char) == 127 for char in value)
-        or PurePosixPath(value).is_absolute()
+        or re.search(r"[\\\x00-\x1f\x7f]", value)
         or any(part in {"", ".", ".."} for part in value.split("/"))
     ):
         raise IntegrityError(f"unsafe relative file path: {value!r}")
@@ -56,23 +47,14 @@ def _is_weight(name: str) -> bool:
 def _is_model_file(relative: str) -> bool:
     if relative.startswith(".cache/huggingface/download/"):
         return False
-    name = PurePosixPath(relative).name
+    path = PurePosixPath(relative)
+    name = path.name
     return (
         _is_weight(name)
         or name.endswith((".json", ".model", ".tiktoken", ".jinja", ".j2", ".py"))
-        or name.startswith(
-            (
-                "config",
-                "generation_config",
-                "tokenizer",
-                "vocab",
-                "merges",
-                "special_tokens",
-                "added_tokens",
-            )
-        )
-        or name.startswith("chat_template")
-        or "chat_templates" in PurePosixPath(relative).parts
+        or name.startswith(("config", "generation_config", "chat_template"))
+        or name.startswith(("tokenizer", "vocab", "merges", "special_tokens", "added_tokens"))
+        or "chat_templates" in path.parts
     )
 
 
@@ -84,7 +66,7 @@ def _require_components(files: dict[str, str]) -> None:
         raise IntegrityError("base identity is missing model weights")
     names = {PurePosixPath(name).name for name in files}
     if not any(
-        name in _TOKENIZER_PAYLOADS
+        name in {"tokenizer.json", "tekken.json"}
         or name.startswith("vocab")
         or name.endswith((".model", ".tiktoken"))
         or (name.startswith("tokenizer") and name.endswith(".vocab"))
@@ -179,23 +161,20 @@ def capture_identity(path: str | Path) -> dict[str, Any]:
             raise IntegrityError(f"{_SOURCE} must contain a JSON object")
         listed = _manifest(actual[_SUMS])
         selected = {name for name in actual if _is_model_file(name)} | {_SOURCE}
-        missing = sorted(set(listed) - set(actual))
-        unlisted = sorted(selected - set(listed) - {_SOURCE})
+        missing = sorted(listed.keys() - actual.keys())
+        unlisted = sorted(selected - listed.keys() - {_SOURCE})
         if missing or unlisted:
             problems = [f"missing {name}" for name in missing]
             problems.extend(f"unlisted model file {name}" for name in unlisted)
             raise IntegrityError(f"{root}: " + "; ".join(problems))
-        digests = {}
         for name, expected in listed.items():
-            digest = sha256_file(actual[name])
-            if digest != expected:
+            if sha256_file(actual[name]) != expected:
                 raise IntegrityError(f"{root}: changed {name}")
-            digests[name] = digest
+        # 旧版清单可能没有来源记录。Legacy manifests may omit the source record.
         source_digest = hashlib.sha256(source_bytes).hexdigest()
-        if _SOURCE in digests and digests[_SOURCE] != source_digest:
+        if listed.setdefault(_SOURCE, source_digest) != source_digest:
             raise IntegrityError(f"{_SOURCE} changed during identity capture")
-        digests[_SOURCE] = source_digest
-        identity_files = {name: digests[name] for name in selected}
+        identity_files = {name: listed[name] for name in selected}
         _require_components(identity_files)
         _check_indices(actual)
         return _identity(identity_files)
@@ -223,13 +202,10 @@ def verify_identity(path: str | Path, expected: dict[str, Any]) -> None:
     _require_components(files)
     if expected["sha256"] != _identity(files)["sha256"]:
         raise IntegrityError("base identity summary does not match its recorded files")
-    current = capture_identity(path)
-    if current["files"] != files:
-        problems = [f"missing {name}" for name in sorted(set(files) - set(current["files"]))]
-        problems.extend(f"added {name}" for name in sorted(set(current["files"]) - set(files)))
-        problems.extend(
-            f"changed {name}"
-            for name in sorted(set(files) & set(current["files"]))
-            if files[name] != current["files"][name]
-        )
+    current = capture_identity(path)["files"]
+    if current != files:
+        problems = [f"missing {name}" for name in sorted(files.keys() - current.keys())]
+        problems.extend(f"added {name}" for name in sorted(current.keys() - files.keys()))
+        shared = files.keys() & current.keys()
+        problems.extend(f"changed {key}" for key in sorted(shared) if files[key] != current[key])
         raise IntegrityError("base identity mismatch: " + "; ".join(problems))

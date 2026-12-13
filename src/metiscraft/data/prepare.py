@@ -1,36 +1,17 @@
-"""Prepare a registered dataset: download, convert, assign roles, deduplicate, write.
-
-The version directory is built in a temporary staging directory, checksummed and
-verified there, and only then copied under ``data_root``. An existing version is
-never overwritten; preparing it again only verifies it.
-"""
+"""校验并原子发布注册数据集。Prepare and atomically publish a registered dataset."""
 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
-import shutil
-import stat
-import tempfile
 from collections.abc import Callable
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from metiscraft import __version__
 from metiscraft.data.converters import ConverterContext, get_converter
 from metiscraft.data.dedup import eval_first_filter
 from metiscraft.data.fetch import FetchResult
 from metiscraft.data.registry import DatasetEntry, get_entry
-from metiscraft.data.store import (
-    EVAL_ONLY_ROLES,
-    DatasetVersion,
-    write_jsonl,
-    write_sha256sums,
-)
+from metiscraft.data.store import ROLES, DatasetVersion
 from metiscraft.data.usage import EVALUATION_ROLES, validate_split_isolation
 
 Fetcher = Callable[[DatasetEntry, Path, Path], list[str] | FetchResult]
@@ -47,36 +28,27 @@ def assign_roles(
     entry: DatasetEntry, upstream: dict[str, list[dict[str, Any]]]
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, str]]:
     splits = entry.splits
-    roles: dict[str, list[dict[str, Any]]] = {}
-    origin: dict[str, str] = {}
-    for role in ("train", "calib", "dev", "test", "eval_only"):
-        if role in splits:
-            roles[role] = upstream[splits[role]]
-            origin[role] = splits[role]
+    origin = {role: splits[role] for role in ROLES if role in splits}
+    roles = {role: upstream[source] for role, source in origin.items()}
     if "calib" in splits or "dev" in splits:
         return roles, origin
     if "val" in splits:
-        val = upstream[splits["val"]]
-        roles["calib"] = [r for r in val if bucket(r) < 0.5]
-        roles["dev"] = [r for r in val if bucket(r) >= 0.5]
-        origin["calib"] = f"{splits['val']} (first half by hash)"
-        origin["dev"] = f"{splits['val']} (second half by hash)"
+        source, f = splits["val"], 0.5
+        origin["calib"] = f"{source} (first half by hash)"
+        origin["dev"] = f"{source} (second half by hash)"
     elif "train" in roles:
-        f = entry.carve_fraction
-        train = roles["train"]
-        roles["calib"] = [r for r in train if bucket(r) < f]
-        roles["dev"] = [r for r in train if f <= bucket(r) < 2 * f]
-        roles["train"] = [r for r in train if bucket(r) >= 2 * f]
-        origin["calib"] = f"{splits['train']} (carved {f:.0%} by hash)"
-        origin["dev"] = f"{splits['train']} (carved {f:.0%} by hash)"
+        source, f = splits["train"], entry.carve_fraction
+        origin["calib"] = origin["dev"] = f"{source} (carved {f:.0%} by hash)"
+        roles["train"] = []
+    else:
+        return roles, origin
+    # 每个样本只算一次哈希，保留原顺序。Hash once per row, preserving source order.
+    roles["calib"], roles["dev"] = [], []
+    for row in upstream[source]:
+        value = bucket(row)
+        role = "calib" if value < f else "dev" if value < 2 * f else "train"
+        roles[role].append(row)
     return roles, origin
-
-
-def _make_read_only(root: Path) -> None:
-    for path in root.rglob("*"):
-        if path.is_file():
-            mode = path.stat().st_mode
-            path.chmod(mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
 
 
 def prepare_dataset(
@@ -93,7 +65,7 @@ def prepare_dataset(
         raise ValueError("max_rows must be a positive integer")
     entry = get_entry(name)
     if entry.converter is None:
-        raise NotImplementedError(f"{name} is registered but has no converter in v0.1")
+        raise NotImplementedError(f"{name} is registered but has no converter")
     data_root = Path(data_root)
     version = (
         entry.default_version if max_rows is None else f"{entry.default_version}-max{max_rows}"
@@ -106,71 +78,40 @@ def prepare_dataset(
     if fetcher is None:
         from metiscraft.data.fetch import fetch_raw as fetcher
     converter = get_converter(entry.converter)
-    with tempfile.TemporaryDirectory(prefix=f"metiscraft-{name}-", dir=staging_parent) as tmp:
-        stage = DatasetVersion(Path(tmp) / name / version)
-        stage.raw_dir.mkdir(parents=True)
+    with target.staging(staging_parent) as stage:
         fetched = fetcher(entry, data_root, stage.raw_dir)
         if not isinstance(fetched, FetchResult):
             fetched = FetchResult(files=list(fetched))
         ctx = ConverterContext(entry=entry, raw_dir=stage.raw_dir, max_rows=max_rows)
-        upstream: dict[str, list[dict[str, Any]]] = {}
-        for split in dict.fromkeys(entry.splits.values()):
-            upstream[split] = list(converter.iter_split(ctx, split))
-        roles, origin = assign_roles(entry, upstream)
-        eval_sets = {role: rows for role, rows in roles.items() if role != "train"}
-        dedup_report: dict[str, Any] | None = None
+        roles, origin = assign_roles(
+            entry,
+            {s: list(converter.iter_split(ctx, s)) for s in dict.fromkeys(entry.splits.values())},
+        )
+        manifests = dict(fetched.manifests)
+        report = {}
         if "train" in roles:
-            roles["train"], dedup_report = eval_first_filter(roles["train"], eval_sets)
+            eval_sets = {role: rows for role, rows in roles.items() if role != "train"}
+            roles["train"], report = eval_first_filter(roles["train"], eval_sets)
         if entry.deduplicate_calibration:
             held_out = {role: rows for role, rows in roles.items() if role in EVALUATION_ROLES}
             original = roles["calib"]
             roles["calib"], _ = eval_first_filter(original, held_out)
             kept_ids = {row["id"] for row in roles["calib"]}
-            excluded = [row["id"] for row in original if row["id"] not in kept_ids]
-            dedup_report = {
-                **(dedup_report or {}),
-                "calibration": {
-                    "checked_against": sorted(held_out),
-                    "rows_before": len(original),
-                    "rows_after": len(roles["calib"]),
-                    "excluded_ids": excluded,
-                },
+            report["calibration"] = {
+                "checked_against": sorted(held_out),
+                "rows_before": len(original),
+                "rows_after": len(roles["calib"]),
+                "excluded_ids": [row["id"] for row in original if row["id"] not in kept_ids],
             }
             validate_split_isolation(roles)
-
-        split_meta = {}
-        for role, rows in roles.items():
-            path = stage.split_path(role)
-            count = write_jsonl(path, rows)
-            split_meta[role] = {
-                "file": path.relative_to(stage.root).as_posix(),
-                "rows": count,
-                "from": origin.get(role),
-            }
-        stage.manifests_dir.mkdir(parents=True)
-        algorithm_input = [m["file"] for r, m in split_meta.items() if r not in EVAL_ONLY_ROLES]
-        eval_only = [m["file"] for r, m in split_meta.items() if r in EVAL_ONLY_ROLES]
-        (stage.manifests_dir / "algorithm_input.json").write_text(
-            json.dumps({"files": algorithm_input}, indent=2) + "\n", encoding="utf-8"
-        )
-        (stage.manifests_dir / "eval_only.json").write_text(
-            json.dumps({"files": eval_only}, indent=2) + "\n", encoding="utf-8"
-        )
-        for manifest, content in fetched.manifests.items():
-            text = content if isinstance(content, str) else json.dumps(content, indent=2) + "\n"
-            (stage.manifests_dir / manifest).write_text(text, encoding="utf-8")
-        if dedup_report is not None:
-            (stage.manifests_dir / "dedup_report.json").write_text(
-                json.dumps(dedup_report, indent=2) + "\n", encoding="utf-8"
-            )
-        meta = {
-            "name": name,
-            "version": version,
-            "status": "ready",
-            "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "metiscraft_version": __version__,
-            "tier": entry.tier,
-            "source": {
+        if report:
+            manifests["dedup_report.json"] = report
+        stage.write_splits(
+            roles,
+            origin,
+            manifests,
+            tier=entry.tier,
+            source={
                 "hf": entry.repo if entry.hf else None,
                 **({"git": entry.git} if entry.git else {}),
                 "revision": entry.revision,
@@ -178,27 +119,15 @@ def prepare_dataset(
                 "files": fetched.files,
                 **fetched.source,
             },
-            "license": entry.license,
-            "terms": entry.terms,
-            "judgment": entry.judgments,
-            "converter": {"name": converter.name, "version": converter.version},
-            "max_rows": max_rows,
-            "splits": split_meta,
-            "conversion_stats": dict(ctx.stats),
-            "eval_frozen": True,
-            "lineage": entry.lineage,
-        }
-        stage.meta_path.write_text(
-            yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), encoding="utf-8"
+            license=entry.license,
+            terms=entry.terms,
+            judgment=entry.judgments,
+            converter={"name": converter.name, "version": converter.version},
+            max_rows=max_rows,
+            conversion_stats=dict(ctx.stats),
+            lineage=entry.lineage,
         )
-        _make_read_only(stage.raw_dir)
-        write_sha256sums(stage.root)
-        stage.verify()
-        target.root.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(stage.root, target.root)
-        # copytree keeps the read-only bits, so the TemporaryDirectory cleanup needs them back.
-        for path in stage.root.rglob("*"):
-            if path.is_file():
-                os.chmod(path, path.stat().st_mode | stat.S_IWUSR)
-    target.verify()
+        for path in stage.raw_dir.rglob("*"):
+            if path.is_file() and not path.is_symlink():
+                path.chmod(path.stat().st_mode & ~0o222)
     return target

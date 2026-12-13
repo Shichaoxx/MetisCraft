@@ -6,9 +6,11 @@ MetisCraft 是一个训练判断模型的 Python 工具包。比如，收到一�
 
 | 入口 | 可以读到什么 |
 | --- | --- |
-| [**JevLike 研究**](https://shichaoxx.github.io/MetisCraft/zh/tensor-analysis/introduction/) | 模型如何给候选答案打分，以及现有开源实现采用了哪些做法。 |
-| [**MetisCraft 开发手册**](https://shichaoxx.github.io/MetisCraft/zh/) | 安装、数据格式、训练配方和服务接口。 |
+| [**SystemOne 研究**](https://shichaoxx.github.io/MetisCraft/zh/jevlike/) | 模型如何给候选答案打分，以及现有开源实现采用了哪些做法。 |
+| [**MetisCraft 开发手册**](https://shichaoxx.github.io/MetisCraft/zh/metiscraft/) | 安装、数据格式、训练配方和服务接口。 |
 | [**Cookbook 实践**](https://shichaoxx.github.io/MetisCraft/zh/cookbook/) | 读懂一次真实预测，在 CPU 上训练第一个模型，再换成自己的任务。 |
+
+**版本说明**　PyPI 正式版为 0.1.0。本仓库正在验证 0.2.0rc1，JevForge 提示和 Kev 指针读出需要当前源码。
 
 ## 在 CPU 上训练第一个模型
 

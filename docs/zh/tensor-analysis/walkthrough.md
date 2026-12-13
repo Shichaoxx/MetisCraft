@@ -14,7 +14,7 @@
 |---|---|---|
 | 0:00–0:45 | 公开的类型化判断契约 | 契约图与一道选择题 |
 | 0:45–1:30 | 问题如何变成张量批次 | 流程图；\([B,T]\) → \([B,T,d]\) |
-| 1:30–2:45 | 两类读出、三条路径 | 答案 token、标量 list 与标量 pairs |
+| 1:30–2:45 | 三类读出、四条路径 | 答案 token、标量 list、标量 pairs 和指针 |
 | 2:45–3:45 | 监督与校准输出 | Completion／分类目标及温度路由 |
 | 3:45–5:00 | 验证依据和实测限制 | CPU 脚本、Tev1 证据与比较总览 |
 
@@ -57,6 +57,19 @@
 ### 3. 对比已经实现的读出
 
 **答案 token：** 选择提示的最终表示，投影到词表 logits，再 gather 有效答案代码列。`noul` 在 sigmoid 前用 yes 减 no。**标量 list：** 从共享因果序列中 gather 每个候选的末位表示，再通过共享 MLP。**标量 pairs：** 相同 MLP 为每个问题／候选输入行打分，按归属 scatter 回问题。
+
+**指针读出。** 在文本选择题中，用题末的决策向量生成一个查询，和每个候选末位的键向量做缩放点积。MetisCraft 的单题因果行允许查询看到所有候选。[Kev 的输入与指针头](../jevlike/kev.md)还展示了上游的多题处理方式。
+
+设一个批次里有两道选择题，分别有 2 和 3 项，问题数 \(B=2\)，最大候选数 \(K=3\)，有效候选总数 \(R=5\)。\(T\) 是每条路径内补齐后的长度，\(d\) 和 \(d_p\) 是隐藏宽度和指针投影宽度。
+
+| 路径 | 主干输出 | 得到候选分数的操作 |
+| --- | --- | --- |
+| 答案 token | \([2,T,d]\) | 对题末向量投影到词表 \([2,V]\)，按答案码取列 |
+| 列表标量 | \([2,T,d]\) | 取候选末位 \([2,3,d]\)，每个向量输出一个标量 |
+| 独立候选 | \([5,T,d]\) | 五个末位向量得到五个分数，按题和候选索引填回 |
+| 指针 | \([2,T,d]\) | 查询 \([2,1,d_p]\) 和键 \([2,3,d_p]\) 沿最后一维点积，除以 \(\sqrt{d_p}\) |
+
+四条路径都返回 \([2,3]\) 的分数矩阵，第一行的第三列无效。第一题的概率只在前两列归一化。打开[同一道题的四种读出](../jevlike/index.md#readout-lab)，对调候选，检查哪些位置已经读到另一个选项。
 
 关键区别是信息流。即使 pairs 原始分数互相独立，新增候选仍可通过 softmax 改变原有候选的最终概率。list 中，前面的候选还可能改变后面的候选上下文表示。[答案 token](answer-token.md)和[标量头](scalar-heads.md)提供对应图件和可下载源码。
 
@@ -109,7 +122,7 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python scripts/verify_tensor_examples.
 
 ## 源码与实测依据
 
-本章实现对应提交 `91259c6d07ece19248a02a4b56b43dd3a77d81e5`。源码路线为 [`request_to_records`](../../../src/metiscraft/data/jev.py#L146) → [`Collator`](../../../src/metiscraft/train/collate.py#L39) → [`DecisionModel.forward`](../../../src/metiscraft/modeling/model.py#L55) → [`probabilities`](../../../src/metiscraft/judgments/__init__.py#L112) → [`Predictor`](../../../src/metiscraft/serve/predictor.py#L126)。
+本页四条路径以源码快照为准，0.1.0 安装包尚无指针读出。对应提交 `3858671ca2253bd7866d405c7b3425690c66ce5d`。源码路线为 [`request_to_records`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/data/jev.py#L146) → [`Collator`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/train/collate.py#L39) → [`DecisionModel.forward`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/modeling/model.py#L76) → [`probabilities`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/judgments/__init__.py#L112) → [`Predictor`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/serve/predictor.py#L126)。
 
 **已训练模型的证据**见 [Tev1 复现记录](../../reproductions/tev1.md)：4B 在主集达到 **873/1,000（87.3%）**，政策迁移达到 **298/300（99.33%）**，原版分别为 88.0% 和 100%，均达到观察结果之前设定的准确率容差。记录链接配方、固定输入与逐题对照，并保留单种子、公开开发集和 NLL 恶化等限制。这不表示恢复历史托管训练作业，也不表示训练权重相同。
 

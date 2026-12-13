@@ -15,18 +15,9 @@ import string
 from collections.abc import Iterator
 from typing import Any
 
-from metiscraft.data.contract import (
-    Group,
-    Input,
-    Option,
-    Provenance,
-    Question,
-    Record,
-    Supervision,
-    content_hash,
-)
+from metiscraft.data.contract import Option, Question, Record, Supervision, content_hash
 from metiscraft.data.converters import Converter, ConverterContext, register
-from metiscraft.data.converters.common import provenance
+from metiscraft.data.converters.common import provenance, sourced_record
 from metiscraft.data.store import read_jsonl
 
 
@@ -62,14 +53,7 @@ class Tev1Records(Converter):
             "answer_letter": row["answer"],
             "token_count": row.get("token_count"),
         }
-        return Record(
-            id=f"{ctx.entry.name}:{row['id']}",
-            task_id=f"{ctx.entry.name}/{row['source']}",
-            input=Input(query=row["question"], context={"state": row["state"]}),
-            question=question,
-            group=Group(id=row["group_id"]),
-            supervision=Supervision(has_hard_label=True, kind=question.type, labels=label),
-            provenance=Provenance(
-                **provenance(ctx, self, split, row["id"], content_hash(row["state"]), extra=extra)
-            ),
-        )
+        state = row["state"]
+        origin = provenance(ctx, self, split, row["id"], content_hash(state), extra=extra)
+        supervision = Supervision(has_hard_label=True, kind=question.type, labels=label)
+        return sourced_record(ctx, row, state, question, supervision, origin)

@@ -110,6 +110,18 @@ def main():
         tests = suite / "tests"
         shutil.copytree(REPO / "tests", tests)
         shutil.copytree(REPO / "recipes", suite / "recipes")
+        # 文档和脚本测试也在隔离目录运行。Include source fixtures without adding src to sys.path.
+        shutil.copytree(REPO / "scripts", suite / "scripts")
+        for name in (
+            "docs/zh/cookbook/index.md",
+            "docs/en/cookbook/index.md",
+            "docs/assets/candidate-edit.js",
+            "docs/assets/home.js",
+            "docs/examples/candidate-edit.json",
+            "docs/visuals/figures/choice-readout.svg",
+        ):
+            (suite / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO / name, suite / name)
         run([python, "-m", "pytest", "tests", "-q"], f"tests-{version}", suite)
     assert set(versions) == {"3.10", "3.11"}, "Both supported Python versions are required"
     proof = {

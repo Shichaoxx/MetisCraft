@@ -37,7 +37,8 @@ import json
 import re
 import string
 from dataclasses import dataclass, field
-from itertools import product
+from functools import lru_cache, partial
+from itertools import chain, product
 from typing import Any
 
 from metiscraft.config import PromptConfig
@@ -64,21 +65,19 @@ def option_label(option: Option) -> str:
 def choices_of(record: Record) -> list[Option]:
     """The ordered targets of a record: options (+ null), levels, or candidates."""
     q = record.question
-    if q.type == "choice":
-        return list(q.options or []) + ([NULL_OPTION] if q.allow_null else [])
-    if q.type == "score":
-        return list(q.levels or [])
-    if q.type == "multi_label":
-        return list(record.candidates or [])
-    return []
+    # Record 校验保证三个来源互斥。Record validation makes these sources exclusive.
+    choices = list(q.options or q.levels or record.candidates or ())
+    if q.allow_null:
+        choices.append(NULL_OPTION)
+    return choices
 
 
 # --------------------------------------------------------------------------- codebook
 
 
 def code_candidates() -> list[str]:
-    upper = list(string.ascii_uppercase)
-    return upper + ["".join(p) for p in product(upper, repeat=2)]
+    upper = string.ascii_uppercase
+    return list(upper) + [a + b for a, b in product(upper, repeat=2)]
 
 
 def single_token_id(tokenizer, text: str) -> int | None:
@@ -92,37 +91,30 @@ def single_token_id(tokenizer, text: str) -> int | None:
 
 def build_codebook(tokenizer, k: int) -> list[tuple[str, int]]:
     """The first ``k`` option codes that are single tokens for this tokenizer."""
-    codes: list[tuple[str, int]] = []
-    seen: set[int] = set()
+    codes: dict[int, str] = {}
     for code in code_candidates():
         tid = single_token_id(tokenizer, code)
-        if tid is not None and tid not in seen:
-            codes.append((code, tid))
-            seen.add(tid)
+        if tid is not None:
+            codes.setdefault(tid, code)
             if len(codes) == k:
-                return codes
+                return [(label, token) for token, label in codes.items()]
     raise ValueError(f"the tokenizer has only {len(codes)} single-token option codes, need {k}")
 
 
+def _required_code(tokenizer, word: str, label: str) -> tuple[str, int]:
+    tid = single_token_id(tokenizer, word)
+    if tid is None:
+        raise ValueError(f"{label} is not a single token for this tokenizer")
+    return word, tid
+
+
 def level_codes(tokenizer, k: int) -> list[tuple[str, int]]:
-    codes = []
-    for i in range(k):
-        tid = single_token_id(tokenizer, str(i))
-        if tid is None:
-            raise ValueError(f"level code {i} is not a single token for this tokenizer")
-        codes.append((str(i), tid))
-    return codes
+    return [_required_code(tokenizer, str(i), f"level code {i}") for i in range(k)]
 
 
 def yes_no_codes(tokenizer) -> list[tuple[str, int]]:
     """[(yes, id), (no, id)]; the noul logit is z_yes - z_no."""
-    out = []
-    for word in (YES, NO):
-        tid = single_token_id(tokenizer, word)
-        if tid is None:
-            raise ValueError(f"{word!r} is not a single token for this tokenizer")
-        out.append((word, tid))
-    return out
+    return [_required_code(tokenizer, word, repr(word)) for word in (YES, NO)]
 
 
 # --------------------------------------------------------------------------- encoding
@@ -142,6 +134,10 @@ class Encoded:
 class PromptBuilder:
     def __init__(self, tokenizer, max_length: int, prompt: PromptConfig | None = None) -> None:
         self.tok = tokenizer
+        # 缓存随分词器实例释放，不缓存请求正文。Cache codes and static options, never states.
+        self._codes = lru_cache(32)(partial(build_codebook, tokenizer))
+        self._ids = partial(tokenizer.encode, add_special_tokens=False)
+        self._static = lru_cache(256)(self._ids)
         self.max_length = max_length
         self.prompt = prompt or PromptConfig()
         self.kev_markers: tuple[int, ...] = ()
@@ -151,27 +147,32 @@ class PromptBuilder:
                 raise ValueError("the Kev prompt requires five distinct Qwen marker tokens")
             self.kev_markers = tuple(t for t in markers if t is not None)
 
-    def _ids(self, text: str) -> list[int]:
-        return self.tok.encode(text, add_special_tokens=False)
-
-    def _assemble(self, record: Record, tail: list[list[int]]) -> list[int]:
+    def _prefix(self, record: Record):
         """Prefix (state truncated to fit) followed by the tail segments."""
         context = record.input.context or {}
-        head = self._ids("Input:\n") if "state" in context else []
+        head = self._static("Input:\n") if "state" in context else []
         state = self._ids(render_state(context["state"])) if "state" in context else []
         question = self._ids(f"\n\nQuestion: {record.input.query}")
         criteria = record.question.criteria or {}
-        notes = []
-        if criteria.get("true"):
-            notes.append(f"Answer yes if: {criteria['true']}")
-        if criteria.get("false"):
-            notes.append(f"Answer no if: {criteria['false']}")
-        question += self._ids("".join("\n" + n for n in notes))
-        fixed = len(head) + len(question) + sum(len(t) for t in tail)
+        if criteria:
+            notes = "".join(
+                f"\nAnswer {word} if: {criteria[key]}"
+                for key, word in (("true", YES), ("false", NO))
+                if criteria.get(key)
+            )
+            if notes:
+                question += self._ids(notes)
+        return head, state, question
+
+    def _assemble(self, record: Record, tail: list[list[int]], prefix=None) -> list[int]:
+        head, state, question = prefix or self._prefix(record)
+        fixed = len(head) + len(question) + sum(map(len, tail))
         budget = self.max_length - fixed
         if budget < 0:
             raise ValueError(f"{record.id}: question and options need {fixed} tokens > max_length")
-        return head + state[:budget] + question + [i for seg in tail for i in seg]
+        ids = head + state[:budget] + question
+        ids.extend(chain.from_iterable(tail))
+        return ids
 
     def answer_token(self, record: Record) -> Encoded:
         q = record.question
@@ -181,7 +182,7 @@ class PromptBuilder:
             return self.chat_json(record)
         if q.type == "noul":
             codes = yes_no_codes(self.tok)
-            tail = [self._ids("\n\nAnswer yes or no.\nAnswer:\n")]
+            tail = [self._static("\n\nAnswer yes or no.\nAnswer:\n")]
             return Encoded(self._assemble(record, tail), q.type, codes=[t for _, t in codes])
         choices = choices_of(record)
         if q.type == "score":
@@ -189,13 +190,13 @@ class PromptBuilder:
             header = "\n\nLevels:"
             instruction = "\n\nAnswer with the number of one level.\nAnswer:\n"
         else:
-            codes = build_codebook(self.tok, len(choices))
+            codes = self._codes(len(choices))
             header = "\n\nOptions:"
             instruction = "\n\nAnswer with the code of one option.\nAnswer:\n"
         lines = "".join(
             f"\n{code}: {option_label(o)}" for (code, _), o in zip(codes, choices, strict=True)
         )
-        tail = [self._ids(header + lines), self._ids(instruction)]
+        tail = [self._static(header + lines), self._static(instruction)]
         return Encoded(self._assemble(record, tail), q.type, codes=[t for _, t in codes])
 
     def chat_json(self, record: Record) -> Encoded:
@@ -204,7 +205,7 @@ class PromptBuilder:
         if q.type not in ("choice", "score"):
             raise ValueError(f"{record.id}: the chat_json prompt takes choice and score questions")
         choices = choices_of(record)
-        codes = build_codebook(self.tok, len(choices))
+        codes = self._codes(len(choices))
         context = record.input.context or {}
         payload: dict[str, Any] = {"state": context["state"]} if "state" in context else {}
         payload["question"] = record.input.query
@@ -230,20 +231,19 @@ class PromptBuilder:
             ids = self._assemble(record, [self._ids("\nAnswer:")])
             return Encoded(ids, q.type, positions=[len(ids) - 1])
         choices = choices_of(record)
-        order = list(range(len(choices))) if order is None else list(order)
-        if sorted(order) != list(range(len(choices))):
-            raise ValueError("order must be a permutation of the candidates")
-        segments = [self._ids(f"\n- {option_label(choices[j])}") for j in order]
-        ids = self._assemble(record, [self._ids("\n\nCandidates:")] + segments)
-        ends = []
+        if order is None:
+            order = range(len(choices))
+        else:
+            order = list(order)
+            if sorted(order) != list(range(len(choices))):
+                raise ValueError("order must be a permutation of the candidates")
+        segments = [self._static(f"\n- {option_label(choices[j])}") for j in order]
+        ids = self._assemble(record, [self._static("\n\nCandidates:")] + segments)
         end = len(ids)
-        for seg in reversed(segments):
-            ends.append(end - 1)
-            end -= len(seg)
-        ends.reverse()
         positions = [0] * len(choices)
-        for slot, j in enumerate(order):
-            positions[j] = ends[slot]
+        for j, seg in zip(reversed(order), reversed(segments), strict=True):
+            positions[j] = end - 1
+            end -= len(seg)
         return Encoded(ids, q.type, positions=positions)
 
     def candidate_pairs(self, record: Record) -> Encoded:
@@ -251,11 +251,11 @@ class PromptBuilder:
             return self.jevforge(record)
         q = record.question
         if q.type == "noul":
-            return Encoded([], q.type, pairs=[self._assemble(record, [self._ids("\nAnswer:")])])
+            return Encoded([], q.type, pairs=[self.candidate_list(record).input_ids])
+        prefix = self._prefix(record)
+        header = self._static("\n\nCandidate:")
         pairs = [
-            self._assemble(
-                record, [self._ids("\n\nCandidate:"), self._ids(f"\n- {option_label(o)}")]
-            )
+            self._assemble(record, [header, self._static(f"\n- {option_label(o)}")], prefix)
             for o in choices_of(record)
         ]
         return Encoded([], q.type, pairs=pairs)

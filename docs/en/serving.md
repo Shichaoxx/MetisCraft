@@ -31,6 +31,16 @@ results = predictor.predict_records(records)
 Here `records` is a list of Record objects or dictionaries. To require CPU in a
 Python process, pass `device=torch.device("cpu")` after importing `torch`.
 
+## Stream large batches { #streaming }
+
+**Source only, 0.2.0rc1.** The CLI reads JSONL in bounded batches. Records and request objects can appear in the same file. The CLI finishes pending Records before each request, preserving one result per input object in order.
+
+```bash
+CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --output predictions.jsonl
+```
+
+With `--output`, results go to a temporary file in the destination directory. The CLI replaces the destination only after the entire input succeeds. Allow space for both files. Without this flag, stdout can contain results from earlier rows when a later row fails.
+
 ## Serve `/v1/systemone`
 
 Install the `serve` extra, then start the service in the foreground:
@@ -52,6 +62,8 @@ Stop the service with Ctrl-C. The HTTP endpoint accepts **`noul`, `choice` and
 calibrator was loaded and the `base_verification` state; it does not measure model
 quality. This service does not provide authentication or a production deployment
 stack.
+
+**Token counts in the 0.2.0rc1 source.** `usage.input_tokens` sums non-padding tokens across all encoded rows of a request. A scalar `pairs` or JevForge question with four independent candidate rows counts all four, including any prefix repeated in each row. A list uses one row per question. The service reads scores directly, so `usage.output_tokens` is zero.
 
 ## Route tasks consistently
 

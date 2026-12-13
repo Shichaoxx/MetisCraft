@@ -42,6 +42,19 @@ TypeSafe API outputs.
 
 ## Documentation and review
 
+With `docs/requirements.txt` installed, run the following checks. The last step
+creates two offline previews at `build/preview/en/index.html` and
+`build/preview/en/interactive.html`. The Chinese previews are under `zh`.
+
+```bash
+python scripts/build_docs.py
+python scripts/check_docs.py
+python scripts/check_examples.py
+python scripts/check_public_surface.py --site build/documentation/site
+PYTHONPATH=src python docs/cookbook/src/recipe_reference.py --check
+python scripts/preview_docs.py
+```
+
 Maintain the language pairs declared in `docs/public-pages.json`. The site root opens in Simplified Chinese.
 Use `src/metiscraft/templates/quickstart/README.md` as the command source for the
 exported quickstart. Keep documented commands aligned with the actual CLI, and

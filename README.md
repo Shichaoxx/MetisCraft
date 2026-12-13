@@ -6,9 +6,11 @@ MetisCraft is a Python toolkit for training models that answer a question from a
 
 | Read | What you’ll find |
 | --- | --- |
-| [**JevLike research**](https://shichaoxx.github.io/MetisCraft/en/tensor-analysis/introduction/) | How a model scores candidate answers, and what we know about the open implementations. |
-| [**MetisCraft manual**](https://shichaoxx.github.io/MetisCraft/en/) | Installation, data formats, training recipes and serving interfaces. |
+| [**SystemOne research**](https://shichaoxx.github.io/MetisCraft/en/jevlike/) | How a model scores candidate answers, and what we know about the open implementations. |
+| [**MetisCraft manual**](https://shichaoxx.github.io/MetisCraft/en/metiscraft/) | Installation, data formats, training recipes and serving interfaces. |
 | [**Cookbook**](https://shichaoxx.github.io/MetisCraft/en/cookbook/) | Follow a real prediction, train a first model on CPU or adapt the example to your own task. |
+
+**Versions**　PyPI ships 0.1.0. The 0.2.0rc1 source tree adds JevForge prompts and the Kev pointer readout.
 
 ## Train a first model on CPU
 

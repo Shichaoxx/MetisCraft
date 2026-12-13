@@ -30,12 +30,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import suppress
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 from metiscraft.data.registry import DatasetEntry
-from metiscraft.data.store import sha256_file
+from metiscraft.data.store import read_sha256sums, sha256_file
 
 OFFLINE = {"HF_HUB_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".gguf", ".onnx", ".h5", ".msgpack")
@@ -66,10 +67,11 @@ def checkout(entry: DatasetEntry, cache: Path) -> Path:
     dest = Path(cache) / f"{owner}__{repo}@{commit}"
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = Path(tempfile.mkdtemp(prefix=".checkout-", dir=dest.parent))
-        try:
+        with tempfile.TemporaryDirectory(prefix=".checkout-", dir=dest.parent) as scratch:
+            tmp = Path(scratch)
             _git(tmp, "init", "-q")
-            for options in ([], ["-c", "http.version=HTTP/1.1"]):  # retry once over HTTP/1.1
+            # 首次失败后尝试 HTTP/1.1。Retry once over HTTP/1.1.
+            for options in ([], ["-c", "http.version=HTTP/1.1"]):
                 try:
                     _git(tmp, *options, "fetch", "-q", "--depth", "1", url, commit)
                     break
@@ -79,8 +81,6 @@ def checkout(entry: DatasetEntry, cache: Path) -> Path:
                 raise BuildError(f"cannot fetch {url} at {commit}: {failure}")
             _git(tmp, "checkout", "-q", "--detach", "FETCH_HEAD")
             tmp.rename(dest)
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
     if _git(dest, "rev-parse", "HEAD") != commit or _git(dest, "status", "--porcelain"):
         raise BuildError(f"{dest} is not a clean checkout of {commit}")
     return dest
@@ -88,9 +88,8 @@ def checkout(entry: DatasetEntry, cache: Path) -> Path:
 
 def _copy_tokenizer(root: Path, dest: Path) -> None:
     """Copy a weight directory except the weights, checking each file against SHA256SUMS."""
-    for line in (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
-        digest, _, rel = line.partition("  ")
-        if not rel or rel.endswith(WEIGHT_SUFFIXES):
+    for rel, digest in read_sha256sums(root).items():
+        if rel.endswith(WEIGHT_SUFFIXES):
             continue
         if sha256_file(root / rel) != digest:
             raise BuildError(f"{root / rel} does not match its SHA256SUMS")
@@ -118,11 +117,9 @@ def serve_inputs(
             raise BuildError(f"{entry.name}: input {repo} maps to {name}, which is {dep.repo}")
         version = prepare_dataset(name, data_root)  # prepares it, or verifies the existing version
         config["datasets"][repo] = {"revision": dep.revision, "path": str(version.raw_dir)}
-        record["datasets"][repo] = {
-            "dataset": name,
-            "version": version.version,
-            "revision": dep.revision,
-        }
+        record["datasets"][repo] = dict(
+            dataset=name, version=version.version, revision=dep.revision
+        )
     for repo, spec in inputs.get("tokenizers", {}).items():
         if models_root is None:
             raise BuildError(f"{entry.name}: tokenizer inputs need paths.models_root")
@@ -134,9 +131,11 @@ def serve_inputs(
             raise BuildError(f"{entry.name}: {rel} holds {source.get('repo')}, not {repo}")
         dest = work / "tokenizers" / repo.replace("/", "__")
         _copy_tokenizer(root, dest)
-        named = {"class": spec["class"]} if "class" in spec else {}
-        config["tokenizers"][repo] = {"revision": source["revision"], "path": str(dest), **named}
-        record["tokenizers"][repo] = {"weights": rel, "revision": source["revision"], **named}
+        identity = {"revision": source["revision"]}
+        if "class" in spec:
+            identity["class"] = spec["class"]
+        config["tokenizers"][repo] = {"path": str(dest), **identity}
+        record["tokenizers"][repo] = {"weights": rel, **identity}
     return config, record
 
 
@@ -166,8 +165,9 @@ def verify_outputs(source: Path, tree: Path, specs: list[dict[str, Any]]) -> lis
     """
     rows = []
     for spec in specs:
-        required = spec.get("required", True)
-        table: Any = json.loads((source / spec["manifest"]).read_text(encoding="utf-8"))
+        manifest = spec["manifest"]
+        origin = {"manifest": manifest, "required": spec.get("required", True)}
+        table: Any = json.loads((source / manifest).read_text(encoding="utf-8"))
         for key in spec["key"].split("."):
             table = table[key]
         if "root" in spec:
@@ -176,15 +176,7 @@ def verify_outputs(source: Path, tree: Path, specs: list[dict[str, Any]]) -> lis
             expected = {path: table[name] for name, path in spec["files"].items()}
         for path, digest in expected.items():
             built = sha256_file(tree / path) if (tree / path).is_file() else None
-            rows.append(
-                {
-                    "file": path,
-                    "published": digest,
-                    "built": built,
-                    "manifest": spec["manifest"],
-                    "required": required,
-                }
-            )
+            rows.append({"file": path, "published": digest, "built": built, **origin})
     checked = [r for r in rows if r["required"]]
     if not checked:
         raise BuildError("params.build.verify lists no required published hashes")
@@ -215,10 +207,8 @@ def keep_outputs(tree: Path, raw_dir: Path, patterns: list[str]) -> list[str]:
 def environment() -> dict[str, str]:
     found = {"python": platform.python_version()}
     for name in RECORDED_PACKAGES:
-        try:
+        with suppress(metadata.PackageNotFoundError):
             found[name] = metadata.version(name)
-        except metadata.PackageNotFoundError:
-            pass
     return found
 
 
@@ -287,11 +277,9 @@ def _serve(config: dict[str, Any]) -> None:
             raise RuntimeError(f"{name}: asked for {revision}, registry pins {spec['revision']}")
         return spec["path"]
 
-    try:
+    with suppress(ImportError):
         import datasets
-    except ImportError:
-        pass
-    else:
+
         load_dataset = datasets.load_dataset
 
         def served_load_dataset(path, name=None, *args, revision=None, **kwargs):
@@ -299,11 +287,9 @@ def _serve(config: dict[str, Any]) -> None:
             return load_dataset(local("datasets", path, revision), name, *args, **kwargs)
 
         datasets.load_dataset = served_load_dataset
-    try:
+    with suppress(ImportError):
         import transformers
-    except ImportError:
-        pass
-    else:
+
         from_pretrained = transformers.AutoTokenizer.from_pretrained
 
         def served_from_pretrained(name, *args, revision=None, local_files_only=None, **kwargs):

@@ -175,3 +175,60 @@ def test_chat_json_letters_levels_and_takes_no_noul():
         builder.answer_token(Record(**noul_row(0)))
     with pytest.raises(ValueError, match="needs kind=answer_token"):
         ReadoutConfig(**{**LIST, "prompt": {"style": "chat_json"}})
+
+
+def test_candidate_projection_matches_full_vocab_and_respects_hooks():
+    model, tok = tiny_decision_model("qwen3", ANSWER)
+    model.eval()
+    batch = Collator(tok, model.readout, 256)([choice_row(0), noul_row(1), score_row(2)])
+    with torch.no_grad():
+        fast = model(batch)
+        calls = []
+        handle = model.backbone.get_output_embeddings().register_forward_hook(
+            lambda module, args, output: calls.append(output.shape)
+        )
+        try:
+            full = model(batch)
+        finally:
+            handle.remove()
+    assert len(calls) == 1
+    torch.testing.assert_close(fast, full, rtol=1e-5, atol=1e-5)
+
+
+def test_bf16_biased_head_preserves_fused_rounding(monkeypatch):
+    # 分开做乘法和偏置加法会让两个候选并列。Separate BF16 multiply and add would tie.
+    model, _ = tiny_decision_model("qwen3", ANSWER)
+    model.eval()
+    head = torch.nn.Linear(1, 2, dtype=torch.bfloat16)
+    hidden = torch.tensor([[[1.015625]]], dtype=torch.bfloat16)
+    monkeypatch.setattr(model, "hidden", lambda *_: hidden)
+    monkeypatch.setattr(model.backbone, "get_output_embeddings", lambda: head)
+    batch = dict.fromkeys(["input_ids", "attention_mask", "position_ids"])
+    batch.update(
+        codes=torch.tensor([[0, 1]]), noul_rows=torch.tensor([False]), mask=torch.ones(1, 2)
+    )
+    with torch.no_grad():
+        head.weight.copy_(torch.tensor([[0.0], [1.015625]]))
+        head.bias.copy_(torch.tensor([0.0, -1.03125]))
+        expected = head(hidden[:, -1]).float()
+        assert torch.equal(model(batch), expected)
+
+
+def test_code_cache_is_local_and_state_not_cached(monkeypatch):
+    tok = tiny_tokenizer()
+    first = Record.model_validate(choice_row(0, state="red"))
+    second = Record.model_validate(choice_row(1, state="green"))
+    calls = []
+    encode = tok.encode
+
+    def track(text, **kwargs):
+        calls.append(text)
+        return encode(text, **kwargs)
+
+    monkeypatch.setattr(tok, "encode", track)
+    builder = PromptBuilder(tok, 256)
+    assert builder.answer_token(first).input_ids != builder.answer_token(second).input_ids
+    assert calls.count("A") == 1
+    assert "red" in calls and "green" in calls
+    PromptBuilder(tok, 256).answer_token(first)
+    assert calls.count("A") == 2

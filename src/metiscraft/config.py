@@ -207,20 +207,13 @@ USER_PATHS_FILE = Path("~/.config/metiscraft/paths.yaml")
 
 def resolve_paths(explicit: Paths | None = None, user_file: Path | None = None) -> Paths:
     """Fill unset paths from ``METISCRAFT_*`` variables, then from the user paths file."""
-    resolved = dict((explicit or Paths()).model_dump())
+    raw = (explicit or Paths()).model_dump()
     file_path = (user_file or USER_PATHS_FILE).expanduser()
     from_file = load_yaml(file_path) if file_path.is_file() else {}
     for field, env_name in PATH_ENV.items():
-        if resolved.get(field) is None:
-            value = os.environ.get(env_name) or from_file.get(field)
-            if value:
-                resolved[field] = Path(value).expanduser()
-    return Paths.model_validate(
-        {
-            key: Path(value).expanduser().absolute() if value is not None else None
-            for key, value in resolved.items()
-        }
-    )
+        value = raw[field] or os.environ.get(env_name) or from_file.get(field)
+        raw[field] = Path(value).expanduser().absolute() if value else None
+    return Paths.model_validate(raw)
 
 
 def require_path(paths: Paths, field: str) -> Path:

@@ -21,6 +21,27 @@ Recipes are loaded with `metiscraft.config.load_recipe`; `metiscraft.pipeline.ru
 
 Fitting and evaluation split roles are separate. Shared groups or inputs across those roles are rejected. `eval_only` labels are only for evaluation. Temperatures are fitted on calibration data and selected by task/type, with observable fallback information. Calibration does not guarantee improvement after distribution shift.
 
+## Inspect the first prediction in Python { #predict-example }
+
+In the [CPU tutorial](cookbook/first-model.md) workspace, set `RUN` to the directory printed by training and run `export RUN` in the same terminal. Read the example Record and load the model once on CPU.
+
+```python
+import json
+import os
+from pathlib import Path
+
+import torch
+from metiscraft.data.contract import Record
+from metiscraft.serve.predictor import Predictor
+
+model = Predictor.load(Path(os.environ["RUN"]) / "artifact", device=torch.device("cpu"))
+rows = [Record.model_validate_json(line) for line in Path("records.jsonl").read_text().splitlines()]
+result = model.predict_records(rows)[0]
+print(json.dumps({key: result[key] for key in ("id", "decision", "probabilities", "calibration")}))
+```
+
+The example ID is `example`. Inspect the selected temperature and fallback reason in `calibration`. The tiny random model checks the calling workflow. For your own input, retain the training task's `task_id` and candidate IDs. The pointer readout on main supports text `choice` only. [Version support](compatibility.md#source-features)
+
 ## Loading and relocation
 
 Artifacts record base weights, configuration and tokenizer content identity. Relocate identical content and load it through `--base-path`; changed content must fail verification. Legacy artifacts without historical identity require explicit compatibility mode and remain unverified.

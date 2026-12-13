@@ -13,6 +13,14 @@ KEV = {"kind": "pointer", "head": {"hidden": 8}, "prompt": {"style": "kev"}}
 JEVFORGE = {"kind": "candidate_scalar", "layout": "pairs", "prompt": {"style": "jevforge"}}
 
 
+def test_candidate_order_accepts_a_single_pass_iterator():
+    readout = ReadoutConfig(kind="candidate_scalar")
+    builder = Collator(tiny_tokenizer(), readout, 128, train=False).builder
+    record = Record.model_validate(choice_row(0))
+    expected = builder.candidate_list(record, [2, 1, 0])
+    assert builder.candidate_list(record, reversed(range(3))) == expected
+
+
 def test_kev_marker_positions_follow_gold_and_pointer_scores_match():
     tokenizer = tiny_tokenizer()
     tokenizer.add_special_tokens({"additional_special_tokens": list(KEV_MARKERS)})

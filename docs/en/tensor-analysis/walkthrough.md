@@ -14,7 +14,7 @@ Keep three objects visible throughout: **question**, **candidate score**, **prob
 |---|---|---|
 | 0:00–0:45 | The public typed-decision contract | Contract figure and one choice question |
 | 0:45–1:30 | A question becomes a tensor batch | Flow figure; \([B,T]\) → \([B,T,d]\) |
-| 1:30–2:45 | Two readout families, three paths | Answer-token, scalar list and scalar pairs |
+| 1:30–2:45 | Three readout families, four paths | Answer token, scalar list, scalar pairs and pointer |
 | 2:45–3:45 | Supervision and calibrated output | Completion / categorical targets and temperature routing |
 | 3:45–5:00 | Verification and measured limits | CPU script, Tev1 evidence and comparison overview |
 
@@ -57,6 +57,19 @@ The request adapter creates one Record per named question. The collator tokenize
 ### 3. Contrast the implemented readouts
 
 **Answer token:** select the final prompt representation, project to vocabulary logits and gather the valid answer-code columns. `noul` subtracts no from yes before sigmoid. **Scalar list:** gather one end-of-candidate representation from a shared causal sequence, then apply a shared MLP. **Scalar pairs:** score each question/candidate input row with the same MLP and scatter scores back by ownership.
+
+**Pointer.** A text choice question supplies one query at the decision position and one key per option end. Each score is a scaled dot product. The query sees all candidates in MetisCraft’s single-question causal row. [Kev’s pointer](../jevlike/kev.md) also illustrates the upstream handling of multiple questions.
+
+Batch two choice questions with two and three options. There are \(B=2\) questions, at most \(K=3\) choices per question and \(R=5\) valid choices in total. Let \(T\) be the padded length for each path, \(d\) the hidden width and \(d_p\) the pointer projection width.
+
+| Path | Backbone output | How to get candidate scores |
+| --- | --- | --- |
+| Answer token | \([2,T,d]\) | Project final positions to \([2,V]\) vocabulary scores and gather code columns |
+| Scalar list | \([2,T,d]\) | Gather option ends into \([2,3,d]\) and score each vector |
+| Scalar pairs | \([5,T,d]\) | Score five final vectors and scatter by question and option |
+| Pointer | \([2,T,d]\) | Dot queries \([2,1,d_p]\) with keys \([2,3,d_p]\) along the last axis and divide by \(\sqrt{d_p}\) |
+
+Each path produces a \([2,3]\) score matrix. The last column of the first row is invalid. Normalize that question over its first two columns only. In [one question, four readouts](../jevlike/index.md#readout-lab), swap two options to see which positions can read the other option.
 
 The central distinction is information flow. Later candidates can affect earlier candidates' final probabilities through softmax even when their raw pairs scores remain independent. In list layout, earlier candidates can additionally affect later candidates' contextual representations. See [answer token](answer-token.md) and [scalar heads](scalar-heads.md) for the corresponding diagrams and downloadable sources.
 
@@ -109,7 +122,7 @@ Success means every check prints `PASS` and the process exits with code 0. `--la
 
 ## Source map and measured evidence
 
-The implementation described here is anchored to commit `91259c6d07ece19248a02a4b56b43dd3a77d81e5`. Follow [`request_to_records`](../../../src/metiscraft/data/jev.py#L146) → [`Collator`](../../../src/metiscraft/train/collate.py#L39) → [`DecisionModel.forward`](../../../src/metiscraft/modeling/model.py#L55) → [`probabilities`](../../../src/metiscraft/judgments/__init__.py#L112) → [`Predictor`](../../../src/metiscraft/serve/predictor.py#L126).
+The pointer path requires later source than the 0.1.0 package. These four paths refer to commit `3858671ca2253bd7866d405c7b3425690c66ce5d`. Follow [`request_to_records`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/data/jev.py#L146) → [`Collator`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/train/collate.py#L39) → [`DecisionModel.forward`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/modeling/model.py#L76) → [`probabilities`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/judgments/__init__.py#L112) → [`Predictor`](https://github.com/Shichaoxx/MetisCraft/blob/3858671ca2253bd7866d405c7b3425690c66ce5d/src/metiscraft/serve/predictor.py#L126).
 
 For **trained-model evidence**, use the [Tev1 reproduction record](../reproductions/tev1.md): the 4B run reaches **873/1,000 (87.3%)** on the main set and **298/300 (99.33%)** on policy transfer, versus the upstream 88.0% and 100%. Both satisfy the accuracy tolerances set before inspection. The record links the recipe, pinned inputs and per-question comparisons, and retains the single-seed, public-development-set and worsened-NLL limitations. This is neither recovery of the historical hosted training run nor equality of learned weights.
 

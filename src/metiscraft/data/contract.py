@@ -13,14 +13,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
 import unicodedata
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 JudgmentType = Literal["noul", "choice", "score", "multi_label"]
-JUDGMENT_TYPES: tuple[str, ...] = ("noul", "choice", "score", "multi_label")
+JUDGMENT_TYPES: tuple[str, ...] = get_args(JudgmentType)
 MAX_CHOICE_OPTIONS = 255
 MAX_SCORE_LEVELS = 10
 NULL_OPTION_ID = "__null__"
@@ -36,10 +35,11 @@ class Option(_Strict):
     text: str | None = None
 
 
-def _check_unique(items: list[Option], what: str) -> None:
-    ids = [item.id for item in items]
-    if len(set(ids)) != len(ids):
+def _unique_ids(items: list[Option], what: str) -> set[str]:
+    ids = {item.id for item in items}
+    if len(ids) != len(items):
         raise ValueError(f"{what} ids must be unique")
+    return ids
 
 
 class Question(_Strict):
@@ -56,15 +56,14 @@ class Question(_Strict):
                 raise ValueError("a choice question needs options")
             if len(self.options) > MAX_CHOICE_OPTIONS:
                 raise ValueError(f"a choice question takes at most {MAX_CHOICE_OPTIONS} options")
-            _check_unique(self.options, "option")
-            if any(option.id == NULL_OPTION_ID for option in self.options):
+            if NULL_OPTION_ID in _unique_ids(self.options, "option"):
                 raise ValueError(f"option id {NULL_OPTION_ID!r} is reserved for the null answer")
         elif self.options is not None:
             raise ValueError(f"a {self.type} question takes no options")
         if self.type == "score":
             if not self.levels or len(self.levels) > MAX_SCORE_LEVELS:
                 raise ValueError(f"a score question needs 1-{MAX_SCORE_LEVELS} levels")
-            _check_unique(self.levels, "level")
+            _unique_ids(self.levels, "level")
         elif self.levels is not None:
             raise ValueError(f"a {self.type} question takes no levels")
         if self.criteria is not None and self.type != "noul":
@@ -117,33 +116,28 @@ class Record(_Strict):
     provenance: Provenance | None = None
 
     def hard_label_status(self) -> bool | None:
-        if self.supervision is None:
+        sup, q = self.supervision, self.question
+        if sup is None:
             return False
         return hard_label_status(
-            self.question.type,
-            self.supervision.labels,
-            self.supervision.soft,
-            allow_null=self.question.allow_null,
-            declared=self.supervision.has_hard_label,
+            q.type, sup.labels, sup.soft, allow_null=q.allow_null, declared=sup.has_hard_label
         )
 
     def target_size(self) -> int:
         q = self.question
+        # 校验后只有一种答案列表，空选项仅对单选生效。Only choice may add a null target.
         if q.type == "noul":
             return 1
-        if q.type == "choice":
-            return len(q.options or []) + (1 if q.allow_null else 0)
-        if q.type == "score":
-            return len(q.levels or [])
-        return len(self.candidates or [])
+        return len(q.options or q.levels or self.candidates or []) + int(q.allow_null)
 
     @model_validator(mode="after")
-    def _check(self) -> Record:
+    def _check(self, info: ValidationInfo) -> Record:
         q = self.question
+        candidate_ids: set[str] = set()
         if q.type == "multi_label":
             if not self.candidates:
                 raise ValueError("a multi_label question needs candidates")
-            _check_unique(self.candidates, "candidate")
+            candidate_ids = _unique_ids(self.candidates, "candidate")
         elif self.candidates is not None:
             raise ValueError("candidates are only for multi_label questions")
         sup = self.supervision
@@ -152,53 +146,46 @@ class Record(_Strict):
         if sup.kind != q.type:
             raise ValueError("supervision.kind must equal question.type")
         if sup.soft is not None:
-            if len(sup.soft) != self.target_size():
-                raise ValueError(f"soft has {len(sup.soft)} entries, expected {self.target_size()}")
+            expected = self.target_size()
+            if len(sup.soft) != expected:
+                raise ValueError(f"soft has {len(sup.soft)} entries, expected {expected}")
             if any(not 0.0 <= p <= 1.0 for p in sup.soft):
                 raise ValueError("soft probabilities must lie in [0, 1]")
             if q.type in {"choice", "score"} and not math.isclose(
                 math.fsum(sup.soft), 1.0, rel_tol=0.0, abs_tol=1e-6
             ):
                 raise ValueError("choice/score soft probabilities must sum to 1 (tolerance 1e-6)")
+
+        labels = sup.labels
+        # 仅新导入时区分显式空选项与未提供的标签，保留历史记录的歧义。
+        # Infer explicit nulls only when importing fresh rows, preserving legacy ambiguity.
+        if info.context == "local_import" and sup.has_hard_label is None:
+            hard_null = q.allow_null and "labels" in sup.model_fields_set
+            sup.has_hard_label = labels is not None or hard_null
         if sup.has_hard_label is False:
-            if sup.soft is None or sup.labels is not None:
+            if sup.soft is None or labels is not None:
                 raise ValueError("has_hard_label=false requires soft and no hard label")
+        elif labels is None:
+            if not q.allow_null and (sup.soft is None or sup.has_hard_label is True):
+                raise ValueError("supervision needs labels or soft")
+        elif q.type == "noul":
+            if not isinstance(labels, bool):
+                raise ValueError("noul labels must be true or false")
+        elif q.type == "choice":
+            if not isinstance(labels, str) or labels not in {o.id for o in q.options or []}:
+                raise ValueError(f"choice label {labels!r} is not an option id")
+        elif q.type == "score":
+            if isinstance(labels, bool) or not isinstance(labels, int):
+                raise ValueError("score labels must be a level index")
+            if not 0 <= labels < len(q.levels or []):
+                raise ValueError(f"score label {labels} is out of range")
         else:
-            _check_labels(self, sup.labels)
+            if not isinstance(labels, list) or any(not isinstance(x, str) for x in labels):
+                raise ValueError("multi_label labels must be a list of candidate ids")
+            unknown = set(labels) - candidate_ids
+            if unknown:
+                raise ValueError(f"multi_label labels are not candidates: {sorted(unknown)}")
         return self
-
-
-def _check_labels(record: Record, labels: Any) -> None:
-    q = record.question
-    if labels is None:
-        if q.type == "choice" and q.allow_null:
-            return
-        if (
-            record.supervision is not None
-            and record.supervision.soft is not None
-            and record.supervision.has_hard_label is not True
-        ):
-            return
-        raise ValueError("supervision needs labels or soft")
-    if q.type == "noul":
-        if not isinstance(labels, bool):
-            raise ValueError("noul labels must be true or false")
-    elif q.type == "choice":
-        ids = {o.id for o in q.options or []}
-        if not isinstance(labels, str) or labels not in ids:
-            raise ValueError(f"choice label {labels!r} is not an option id")
-    elif q.type == "score":
-        if isinstance(labels, bool) or not isinstance(labels, int):
-            raise ValueError("score labels must be a level index")
-        if not 0 <= labels < len(q.levels or []):
-            raise ValueError(f"score label {labels} is out of range")
-    else:
-        ids = {c.id for c in record.candidates or []}
-        if not isinstance(labels, list) or any(not isinstance(x, str) for x in labels):
-            raise ValueError("multi_label labels must be a list of candidate ids")
-        unknown = set(labels) - ids
-        if unknown:
-            raise ValueError(f"multi_label labels are not candidates: {sorted(unknown)}")
 
 
 def hard_label_status(
@@ -223,22 +210,21 @@ def hard_label_status(
     return False
 
 
-_WHITESPACE = re.compile(r"\s+")
+def as_text(value: Any) -> str:
+    """请求与哈希共用确定的 JSON 键顺序。Use the same key order in requests and hashes."""
+    return (
+        value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)
+    )
 
 
 def normalize_text(text: str) -> str:
-    text = unicodedata.normalize("NFKC", text).lower()
-    return _WHITESPACE.sub(" ", text).strip()
+    return " ".join(unicodedata.normalize("NFKC", text).lower().split())
 
 
 def content_hash(*parts: Any) -> str:
     """Hash of the judged input, used for deduplication (design §4.6)."""
-    pieces = []
-    for part in parts:
-        if not isinstance(part, str):
-            part = json.dumps(part, sort_keys=True, ensure_ascii=False)
-        pieces.append(normalize_text(part))
-    return hashlib.sha256("\x1f".join(pieces).encode("utf-8")).hexdigest()
+    text = "\x1f".join(normalize_text(as_text(part)) for part in parts)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def validate_record(row: dict[str, Any]) -> Record:

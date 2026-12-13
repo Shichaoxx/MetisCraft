@@ -28,6 +28,17 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m pytest
 
 ## 文档与审阅
 
+在安装了 `docs/requirements.txt` 的项目环境中运行以下命令。最后一步生成可直接打开的阅读版和交互版，分别位于 `build/preview/zh/index.html` 和 `build/preview/zh/interactive.html`。英文预览在对应的 `en` 目录。
+
+```bash
+python scripts/build_docs.py
+python scripts/check_docs.py
+python scripts/check_examples.py
+python scripts/check_public_surface.py --site build/documentation/site
+PYTHONPATH=src python docs/cookbook/src/recipe_reference.py --check
+python scripts/preview_docs.py
+```
+
 维护 `docs/public-pages.json` 声明的语言配对。网站根地址默认打开简体中文首页。导出教程的命令以 `src/metiscraft/templates/quickstart/README.md` 为准；命令须与 CLI 一致，工程检查与真实模型效果分别报告。内部研发计划和进度记录保留在公开 PR 之外。公开文件不含机器特定信息。
 
 提交消息使用英文祈使句。PR 应说明行为变化、相关验证和实质限制；实验结论链接到运行记录。默认分支与发行包面向使用者。

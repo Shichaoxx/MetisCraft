@@ -208,3 +208,30 @@ def test_imported_source_is_covered_by_checksums(local_source):
     (dataset.raw_dir / "train.jsonl").write_text("tampered\n")
     with pytest.raises(IntegrityError, match="changed raw/train.jsonl"):
         dataset.verify()
+
+
+@pytest.mark.parametrize("value", ["../a", "a/b", ".hidden", "a\n", ""])
+@pytest.mark.parametrize("field", ["name", "version"])
+def test_local_import_rejects_unsafe_path_components(local_source, field, value):
+    manifest, root = local_source
+    spec = yaml.safe_load(manifest.read_text())
+    spec[field] = value
+    manifest.write_text(yaml.safe_dump(spec))
+    with pytest.raises(ValueError, match=field):
+        import_dataset(manifest, root)
+    assert not root.exists()
+
+
+def test_null_choice_needs_observed_supervision(local_source):
+    manifest, root = local_source
+    choice = row("train")
+    choice["question"]["allow_null"] = True
+    del choice["supervision"]["labels"]
+    write_jsonl(manifest.parent / "train.jsonl", [choice])
+    with pytest.raises(ValueError, match="train.jsonl:1:"):
+        import_dataset(manifest, root)
+    # 显式空标签表示选“以上都不是”。An explicit null selects none of the options.
+    choice["supervision"]["labels"] = None
+    write_jsonl(manifest.parent / "train.jsonl", [choice])
+    dataset = import_dataset(manifest, root)
+    assert dataset.load("train")[0]["supervision"]["has_hard_label"] is True

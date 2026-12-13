@@ -10,7 +10,7 @@ MetisCraft 的配方指定模型如何把一条 Record 变成候选分数。下�
 
 1. **Record 与配方契约。** `Record` 分开保存输入、答案定义、监督、任务 ID 与来源；配方选择基座、微调方式、读出、目标和划分用途。HTTP 请求也转换到同一个 Record 契约。
 2. **提示构造与组批。** `PromptBuilder` 定义哪些输入 token 表示候选；`Collator` 进行序列填充，构造 token ID、padding mask、答案码或候选位置索引。答案 token 和 scalar-list 每问题使用一条序列，scalar-pairs 每候选使用一条序列。
-3. **DecisionModel。** 可替换的预训练 decoder 返回隐状态。配方**选择三条路径之一**：答案 token 的词表投影与答案码 gather；scalar-list 的候选 gather 与共享 MLP；scalar-pairs 的逐行打分与问题／候选 scatter。三条路径不是集成投票。
+3. **DecisionModel。** 可替换的预训练 decoder 返回隐状态。每份配方选择一条路径。答案 token 在词表投影后取答案码分数。scalar-list 收集各候选位置的表示，送入共享 MLP。scalar-pairs 逐行打分，再按问题和候选位置填回。[主线的 Kev 指针头](../compatibility.md#source-features)分别投影题末决策向量与各候选末位向量，再做缩放点积。
 4. **类型化分数与概率。** 候选 mask 标识有效列；判断类型决定分类 softmax 或逐事件 sigmoid。先验修正、任务／类型温度选择由评测和预测路径共用。
 
 令 \(N\) 为编码序列数、\(B\) 为问题数、\(R=\sum_bK_b\)，公共接口为
@@ -21,13 +21,13 @@ H\in\mathbb{R}^{N\times T\times d}\;\longrightarrow\;
 S\in\mathbb{R}^{B\times K_{\max}}.
 \]
 
-答案 token／list 使用 \(N=B\)，pairs 使用 \(N=R\)。Padding mask 取二值，ID 和位置索引为整数，隐状态与分数为浮点数。无效分数列没有答案含义，归一化前会排除；`noul` 的答案 token 路径先将 yes／no 词表分数化为 logit 差。
+答案 token、列表标量与指针读出使用 \(N=B\)，pairs 使用 \(N=R\)。Padding mask 取二值，ID 和位置索引为整数，隐状态与分数为浮点数。无效分数列没有答案含义，归一化前会排除；`noul` 的答案 token 路径先将 yes／no 词表分数化为 logit 差。
 
 ## 训练与部署通过产物衔接
 
 监督进入相应判断类型的 CE／BCE 损失，梯度更新选定的 LoRA、完整模型和／或读出参数。答案 token 的 `completion` 是独立训练路径：它产生 \([B,2,V]\) 全词表 logits，预测答案码和 EOS；其 CE 不作用于主路径图示的候选分数张量。
 
-训练封存模型／adapter 参数、可选标量头、配置、经过验证的基座身份及校验清单。校准单独保存，并绑定产物哈希；绑定不匹配时拒绝加载。`Predictor.load` 重建所选模型，Python、批量和 HTTP 共用组批、修正与温度语义。评测将预测与 dev／test 目标比较，分别记录原始、校准和先验结果。
+训练封存模型／adapter 参数、可选的标量头或指针头、配置、经过验证的基座身份及校验清单。校准单独保存，并绑定产物哈希；绑定不匹配时拒绝加载。`Predictor.load` 重建所选模型，Python、批量和 HTTP 共用组批、修正与温度语义。评测将预测与 dev／test 目标比较，分别记录原始、校准和先验结果。
 
 模型支持的任务类型、第三方架构适配与当前限制，见[实现边界](../limitations.md)。
 

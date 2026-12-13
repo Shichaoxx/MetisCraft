@@ -80,24 +80,39 @@ class DecisionModel(nn.Module):
         input) it returns instead the full-vocabulary logits [B, 2, V] at the last prompt
         position and at the code, which predict the code and the end-of-sequence token.
         """
+        h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
         if self.readout.kind == "answer_token":
-            h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
             if "answer_ids" in batch:
                 return self.backbone.get_output_embeddings()(h[:, -2:]).float()  # [B, 2, V]
-            logits = self.backbone.get_output_embeddings()(h[:, -1]).float()  # [B, V]
-            z = logits.gather(1, batch["codes"])  # [B, K]
-            noul = batch["noul_rows"]
-            if noul.any():
-                z = z.clone()
-                z[noul, 0] = z[noul, 0] - z[noul, 1]  # logit of yes vs no
+            head = self.backbone.get_output_embeddings()
+            codes = batch["codes"]
+            # 标准线性头仅投影候选行，保留训练、量化及定制头的原始计算。
+            # Project selected rows only for plain linear inference without adapters or hooks.
+            if (
+                not torch.is_grad_enabled()
+                and not self.training
+                and type(head) is nn.Linear
+                and head.bias is None
+                and not head._forward_hooks
+                and not head._forward_pre_hooks
+                and head.weight.device == h.device
+                and head.weight.is_floating_point()
+                and head.weight.is_contiguous()
+                and not hasattr(head, "_hf_hook")
+                and codes.numel() <= 1024
+            ):
+                weights = head.weight.index_select(0, codes.flatten()).view(*codes.shape, -1)
+                z = torch.bmm(weights, h[:, -1, :, None]).squeeze(-1).float()
+            else:
+                z = head(h[:, -1]).float().gather(1, codes)
+            if z.size(1) > 1:
+                z[:, 0] = torch.where(batch["noul_rows"], z[:, 0] - z[:, 1], z[:, 0])
             return z[:, : batch["mask"].size(1)]
         if self.readout.layout == "pairs" and "pair_row" in batch:
-            h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
             s = self.head(h[:, -1])  # [R]
             scores = s.new_zeros(batch["mask"].shape)
             scores[batch["pair_row"], batch["pair_col"]] = s
             return scores
-        h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
         idx = batch["positions"].unsqueeze(-1).expand(-1, -1, h.size(-1))  # [B, K, d]
         candidates = h.gather(1, idx)
         if self.readout.kind == "pointer":

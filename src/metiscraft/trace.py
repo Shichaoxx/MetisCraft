@@ -37,9 +37,9 @@ def write_json(path: Path, obj: Any) -> None:
 
 def _git(root: Path, *args: str) -> str | None:
     try:
-        return subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, check=True
-        ).stdout
+        return subprocess.check_output(
+            ["git", *args], cwd=root, stderr=subprocess.DEVNULL, text=True
+        )
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -50,9 +50,9 @@ def checkout_of(module: Path) -> Path | None:
     None for an installed package: its parent directories may belong to the user's own
     repository (a virtual environment inside a project), whose commit is not ours.
     """
-    package = Path(module).resolve().parent
-    root = package.parents[1]
-    if package.parent.name != "src" or not (root / "pyproject.toml").is_file():
+    src = Path(module).resolve().parent.parent
+    root = src.parent
+    if src.name != "src" or not (root / "pyproject.toml").is_file():
         return None
     if 'name = "metiscraft"' not in (root / "pyproject.toml").read_text(encoding="utf-8"):
         return None
@@ -84,7 +84,7 @@ def env_info() -> dict[str, Any]:
         "cuda_available": torch.cuda.is_available(),
         "conda_env": os.environ.get("CONDA_DEFAULT_ENV"),
     }
-    if torch.cuda.is_available():
+    if info["cuda_available"]:
         info["cuda"] = torch.version.cuda
         info["devices"] = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
     return info
@@ -105,36 +105,33 @@ def commercial_use(terms: list[str]) -> bool | None:
     flags = set(terms)
     if flags & NON_COMMERCIAL_TERMS:
         return False
-    if flags - COMMERCIAL_NEUTRAL_TERMS:
-        return None
-    return True
+    return True if flags <= COMMERCIAL_NEUTRAL_TERMS else None
 
 
 def notice_text(meta: dict[str, Any]) -> str:
     base = meta.get("base", {})
     source = base.get("source") or {}
     data = meta.get("dataset", {})
-    lines = [
-        f"This artifact was trained with MetisCraft {meta.get('metiscraft_version')}.",
-        "",
-        f"Base model: {source.get('repo') or base.get('path')} "
-        f"(revision {source.get('revision', 'unknown')}).",
-        "The base model's own licence applies to the base weights and to derived weights.",
-        "",
-        f"Training data: {data.get('name')}@{data.get('version')}",
-        f"  licence: {data.get('license')}",
-        f"  terms: {', '.join(data.get('terms') or []) or 'none'}",
-        "",
-    ]
     eligibility = commercial_use(data.get("terms") or [])
     if meta.get("commercial_use") is False or eligibility is False:
-        lines.append("Commercial use is NOT permitted by the recorded restriction flags.")
+        status = "Commercial use is NOT permitted by the recorded restriction flags."
     elif meta.get("commercial_use") is True and eligibility is True:
-        lines.append("No recognized non-commercial restriction flags were recorded.")
+        status = "No recognized non-commercial restriction flags were recorded."
     else:
-        lines.append("Commercial-use eligibility is unverified; review all declared terms.")
-    lines.append("These flags do not grant permission; review the data and base model licences.")
-    return "\n".join(lines) + "\n"
+        status = "Commercial-use eligibility is unverified; review all declared terms."
+    model = source.get("repo") or base.get("path")
+    return f"""This artifact was trained with MetisCraft {meta.get("metiscraft_version")}.
+
+Base model: {model} (revision {source.get("revision", "unknown")}).
+The base model's own licence applies to the base weights and to derived weights.
+
+Training data: {data.get("name")}@{data.get("version")}
+  licence: {data.get("license")}
+  terms: {", ".join(data.get("terms") or []) or "none"}
+
+{status}
+These flags do not grant permission; review the data and base model licences.
+"""
 
 
 def save_artifact(model: torch.nn.Module, artifact_dir: Path, meta: dict[str, Any]) -> Path:

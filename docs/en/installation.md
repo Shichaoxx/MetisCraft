@@ -1,5 +1,7 @@
 # Installation
 
+These commands install the **0.1.0 release**. To try the pointer readout and recipe preflight in 0.2.0rc1, use the development install below from that source checkout and record its commit.
+
 MetisCraft requires Python **3.10 or later**. Python 3.11 in a fresh virtual
 environment is a suitable starting point. The examples below use a POSIX shell.
 CPU PyTorch is sufficient for the quickstart; real-model training needs a PyTorch

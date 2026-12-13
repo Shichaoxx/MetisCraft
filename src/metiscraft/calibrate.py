@@ -14,16 +14,21 @@ MIN_T, MAX_T = 0.05, 20.0
 
 
 def _stack(preds: Sequence[dict[str, Any]]):
-    k = max(len(p["scores"]) for p in preds)
-    scores = torch.zeros((len(preds), k), dtype=torch.float64)
-    targets = torch.zeros((len(preds), k), dtype=torch.float64)
-    mask = torch.zeros((len(preds), k), dtype=torch.bool)
-    for i, p in enumerate(preds):
-        n = len(p["scores"])
-        scores[i, :n] = torch.tensor(p["scores"], dtype=torch.float64)
-        targets[i, :n] = torch.tensor(p["target"], dtype=torch.float64)
-        mask[i, :n] = True
-    return scores, mask, targets
+    # 同宽批次一次转换，不等宽时按行补零。Use dense conversion or pad ragged rows.
+    lengths = [len(p["scores"]) for p in preds]
+    if lengths != [len(p["target"]) for p in preds]:
+        raise ValueError("calibration scores and targets must have the same shape")
+    width = max(lengths)
+    mask = torch.arange(width) < torch.tensor(lengths)[:, None]
+
+    def stack(key):
+        rows = [p[key] for p in preds]
+        if all(isinstance(row, (list, tuple)) and len(row) == width for row in rows):
+            return torch.tensor(rows, dtype=torch.float64)
+        tensors = [torch.as_tensor(row, dtype=torch.float64) for row in rows]
+        return torch.nn.utils.rnn.pad_sequence(tensors, batch_first=True)
+
+    return stack("scores"), mask, stack("target")
 
 
 def mean_nll(kind: str, preds: Sequence[dict[str, Any]], temperature: float = 1.0) -> float:
@@ -58,15 +63,16 @@ def fit_calibration(preds: Sequence[dict[str, Any]], min_rows: int = 20) -> dict
             continue
         groups[(p["task_id"], p["kind"])].append(p)
         by_kind[p["kind"]].append(p)
-    temperatures: dict[str, float] = {}
-    counts: dict[str, int] = {}
-    for kind, rows in by_kind.items():
-        temperatures[f"*|{kind}"] = fit_temperature(kind, rows)
-        counts[f"*|{kind}"] = len(rows)
+    counts = {f"*|{kind}": len(rows) for kind, rows in by_kind.items()}
+    temperatures = {f"*|{kind}": fit_temperature(kind, rows) for kind, rows in by_kind.items()}
     for (task, kind), rows in groups.items():
-        if len(rows) >= min_rows:
-            temperatures[f"{task}|{kind}"] = fit_temperature(kind, rows)
-            counts[f"{task}|{kind}"] = len(rows)
+        if len(rows) < min_rows:
+            continue
+        # 单任务样本与全局组完全相同，复用拟合结果。Reuse identical single-task fits.
+        key, fallback = f"{task}|{kind}", f"*|{kind}"
+        counts[key] = len(rows)
+        same = len(rows) == len(by_kind[kind])
+        temperatures[key] = temperatures[fallback] if same else fit_temperature(kind, rows)
     return {"method": "temperature", "temperatures": temperatures, "rows": counts}
 
 
@@ -79,14 +85,10 @@ def calibration_for(calibration: dict[str, Any] | None, task_id: str, kind: str)
     if not calibration:
         return {"temperature": 1.0, "group": None, "fallback_reason": "uncalibrated"}
     temps = calibration["temperatures"]
-    key = f"{task_id}|{kind}"
-    if key in temps:
-        return {"temperature": temps[key], "group": key, "fallback_reason": None}
-    fallback = f"*|{kind}"
-    if fallback in temps:
-        return {
-            "temperature": temps[fallback],
-            "group": fallback,
-            "fallback_reason": "task_temperature_unavailable",
-        }
+    for group, reason in (
+        (f"{task_id}|{kind}", None),
+        (f"*|{kind}", "task_temperature_unavailable"),
+    ):
+        if group in temps:
+            return {"temperature": temps[group], "group": group, "fallback_reason": reason}
     return {"temperature": 1.0, "group": None, "fallback_reason": "kind_temperature_unavailable"}

@@ -43,6 +43,9 @@ jobs:
           if versions != [version]:
               raise SystemExit("pyproject.toml and metiscraft.__version__ must match")
           if os.environ["GITHUB_REF_TYPE"] == "tag":
+              # 候选版保留本地验证，禁止通过标签发布。Keep candidates out of publication.
+              if version.startswith("0.2.0rc"):
+                  raise SystemExit("Validate this candidate with workflow_dispatch before release")
               if os.environ["GITHUB_REF_NAME"] != f"v{version}":
                   raise SystemExit(f"The release tag must be v{version}")
           print(f"Building {project['name']} {version}")

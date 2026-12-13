@@ -165,3 +165,18 @@ def test_question_round_trip():
     spec = question_to_jev(by_name["category"].question, by_name["category"].input.query)
     assert spec["criteria"] == {"billing": "Charges and refunds.", "tech": ""}
     assert question_to_jev(by_name["severity"].question, "")["criteria"] == ["low", "high"]
+
+
+def test_jev_nested_descriptions_and_hash_key_order():
+    from metiscraft.data.jev import as_text, question_from_jev
+
+    nested = {"乙": False, "a": ["一", 2]}
+    assert as_text(nested) == '{"a": ["一", 2], "乙": false}'
+    assert content_hash(nested, " Ｈｉ\u3000\tOK\n") == content_hash(as_text(nested), "hi ok")
+    criteria = [None, "", nested, False, 0]
+    spec = {"type": "score", "criteria": criteria}
+    levels = question_from_jev("q", spec).levels
+    assert [level.text for level in levels] == [None, None, as_text(nested), "false", "0"]
+    options = dict(enumerate(criteria))
+    choice = question_from_jev("q", {"type": "choice", "criteria": options})
+    assert choice.options == levels

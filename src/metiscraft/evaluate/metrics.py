@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 import numpy as np
 
 from metiscraft.calibrate import temperature_for
 from metiscraft.data.contract import hard_label_status
-from metiscraft.judgments import probabilities
+from metiscraft.judgments import SOFTMAX_TYPES, probabilities
 from metiscraft.modeling.prompts import NULL_OPTION
 
 ECE_BINS = 15
@@ -40,117 +40,95 @@ def binary_auc(scores: np.ndarray, labels: np.ndarray) -> float | None:
     pos, neg = labels.sum(), (~labels).sum()
     if pos == 0 or neg == 0:
         return None
-    order = scores.argsort(kind="mergesort")
-    sorted_scores = scores[order]
-    # Equal scores share the mean of their first and last one-based ranks.
-    breaks = np.flatnonzero(sorted_scores[1:] != sorted_scores[:-1]) + 1
-    boundaries = np.concatenate(([0], breaks, [len(scores)]))
-    mean_ranks = (boundaries[:-1] + 1 + boundaries[1:]) / 2
-    ranks = np.repeat(mean_ranks, np.diff(boundaries))
-    positive_rank_sum = ranks[labels[order]].sum()
+    # 并列项共用首尾名次的均值。Tied scores share the mean of their one-based ranks.
+    _, groups, counts = np.unique(scores, return_inverse=True, return_counts=True, equal_nan=False)
+    mean_ranks = counts.cumsum() - (counts - 1) / 2
+    positive_rank_sum = mean_ranks[groups[labels]].sum()
     return float((positive_rank_sum - pos * (pos + 1) / 2) / (pos * neg))
 
 
-def _f1(tp: float, fp: float, fn: float) -> float:
-    return 0.0 if tp == 0 else 2 * tp / (2 * tp + fp + fn)
-
-
 def macro_f1(gold: Sequence[int], pred: Sequence[int]) -> float:
-    """Macro-F1 over the classes seen in gold or predictions (sklearn's default labels)."""
-    gold_a, pred_a = np.asarray(gold), np.asarray(pred)
-    classes = np.union1d(gold_a, pred_a)
-    scores = []
-    for c in classes:
-        tp = np.sum((gold_a == c) & (pred_a == c))
-        fp = np.sum((gold_a != c) & (pred_a == c))
-        fn = np.sum((gold_a == c) & (pred_a != c))
-        scores.append(_f1(tp, fp, fn))
-    return float(np.mean(scores))
+    """按金标和预测的并集计算宏 F1。Include every class observed on either side."""
+    # 分母为两侧计数之和，避免逐类别重复扫描。Count both sides in one pass.
+    _, bins, counts = np.unique([*gold, *pred], return_inverse=True, return_counts=True)
+    labels, guesses = np.split(bins, 2)
+    hits = np.bincount(labels[labels == guesses], minlength=len(counts))
+    return float(np.mean(2 * hits / counts))
+
+
+def _binary_f1(labels, guesses, axis=None):
+    positives = labels.sum(axis) + guesses.sum(axis)
+    return 2 * (labels & guesses).sum(axis) / np.maximum(positives, 1)
 
 
 def _gold_index(pred: dict[str, Any]) -> int:
-    ids = pred["choice_ids"]
     if pred["kind"] == "score":
         return int(pred["labels"])
-    return ids.index(NULL_OPTION.id if pred["labels"] is None else pred["labels"])
+    return pred["choice_ids"].index(NULL_OPTION.id if pred["labels"] is None else pred["labels"])
 
 
-def _hard_metrics(
-    kind: str, preds: Sequence[dict[str, Any]], probs: Sequence[Sequence[float]]
-) -> dict[str, Any]:
-    out: dict[str, Any] = {"n": len(preds)}
-    if not preds:
-        return out
-    if kind == "noul":
-        p = np.clip(np.array([q[0] for q in probs]), EPS, 1 - EPS)
-        y = np.array([1.0 if r["labels"] else 0.0 for r in preds])
-        out.update(
-            accuracy=float(np.mean((p >= 0.5) == (y == 1))),
-            auc=binary_auc(p, y),
-            nll=float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))),
-            brier=float(np.mean((p - y) ** 2)),
-            ece=ece(p, y),
-        )
-        return out
+def _losses(p, y, widths=None):
+    """分类题按题累加，二元题按候选平均。Sum by question for categorical targets only."""
+    losses = -y * np.log(p)
+    errors = (p - y) ** 2
+    if widths is None:
+        losses -= (1 - y) * np.log(1 - p)
+    else:
+        ends = np.cumsum(widths)[:-1]
+        losses = [row.sum() for row in np.split(losses, ends)]
+        errors = [row.sum() for row in np.split(errors, ends)]
+    return float(np.mean(losses)), float(np.mean(errors))
 
-    if kind in ("choice", "score"):
+
+def _hard_metrics(kind, hard):
+    preds, probs = zip(*hard, strict=True)
+    shared = kind != "noul" and len({tuple(r["choice_ids"]) for r in preds}) == 1
+    if kind in SOFTMAX_TYPES:
         gold = [_gold_index(r) for r in preds]
         top = [int(np.argmax(q)) for q in probs]
-        conf = np.array([max(q) for q in probs])
-        correct = np.array([g == t for g, t in zip(gold, top, strict=True)], dtype=float)
-        p_gold = np.clip(np.array([q[g] for q, g in zip(probs, gold, strict=True)]), EPS, 1.0)
+        correct = np.equal(gold, top)
+        confidence = [q[i] for q, i in zip(probs, top, strict=True)]
+        p_gold = np.clip([q[g] for q, g in zip(probs, gold, strict=True)], EPS, 1.0)
         brier = [
-            sum((pi - (1.0 if i == g else 0.0)) ** 2 for i, pi in enumerate(q))
+            sum((pi - float(i == g)) ** 2 for i, pi in enumerate(q))
             for q, g in zip(probs, gold, strict=True)
         ]
-        out.update(
-            accuracy=float(correct.mean()),
-            nll=float(-np.mean(np.log(p_gold))),
-            brier=float(np.mean(brier)),
-            ece=ece(conf, correct),
-        )
-        if len({tuple(r["choice_ids"]) for r in preds}) == 1:
+        out = {
+            "accuracy": float(correct.mean()),
+            "nll": float(-np.mean(np.log(p_gold))),
+            "brier": float(np.mean(brier)),
+            "ece": ece(confidence, correct),
+        }
+        if shared:
             out["macro_f1"] = macro_f1(gold, top)
         if kind == "score":
             expected = [sum(i * pi for i, pi in enumerate(q)) for q in probs]
-            out["mae_expected"] = float(np.mean(np.abs(np.array(expected) - np.array(gold))))
+            out["mae_expected"] = float(np.mean(np.abs(np.subtract(expected, gold))))
         return out
 
-    p_all, y_all, exact = [], [], []
-    shared = len({tuple(r["choice_ids"]) for r in preds}) == 1
-    for q, r in zip(probs, preds, strict=True):
-        positives = set(r["labels"] or [])
-        y = [1.0 if cid in positives else 0.0 for cid in r["choice_ids"]]
-        p_all.append(np.array(q))
-        y_all.append(np.array(y))
-        exact.append(all((pi >= 0.5) == (yi == 1) for pi, yi in zip(q, y, strict=True)))
-    p_flat = np.clip(np.concatenate(p_all), EPS, 1 - EPS)
-    y_flat = np.concatenate(y_all)
-    hat = p_flat >= 0.5
-    tp = float(np.sum(hat & (y_flat == 1)))
-    fp = float(np.sum(hat & (y_flat == 0)))
-    fn = float(np.sum(~hat & (y_flat == 1)))
-    out.update(
-        exact_match=float(np.mean(exact)),
-        micro_f1=_f1(tp, fp, fn),
-        nll=float(-np.mean(y_flat * np.log(p_flat) + (1 - y_flat) * np.log(1 - p_flat))),
-        brier=float(np.mean((p_flat - y_flat) ** 2)),
-        ece=ece(p_flat, y_flat),
-    )
+    # 是非题与多标签共用二元概率指标，多标签按实际候选展开。
+    # Binary and multi-label metrics count only the actual Bernoulli events.
+    if kind == "noul":
+        p = np.clip([q[0] for q in probs], EPS, 1 - EPS)
+        y = np.array([r["labels"] for r in preds], dtype=float)
+        out = {"accuracy": float(np.mean((p >= 0.5) == y)), "auc": binary_auc(p, y)}
+    else:
+        targets, exact = [], []
+        for row, q in hard:
+            positives = set(row["labels"] or [])
+            labels = [cid in positives for cid in row["choice_ids"]]
+            targets.extend(labels)
+            exact.append(all((pi >= 0.5) == yi for pi, yi in zip(q, labels, strict=True)))
+        p = np.clip(np.concatenate(probs), EPS, 1 - EPS)
+        y = np.asarray(targets, dtype=float)
+        labels, guesses = y == 1, p >= 0.5
+        out = {"exact_match": float(np.mean(exact)), "micro_f1": float(_binary_f1(labels, guesses))}
+    out["nll"], out["brier"] = _losses(p, y)
+    out["ece"] = ece(p, y)
     if shared:
-        P, Y = np.stack(p_all) >= 0.5, np.stack(y_all) == 1
-        out["macro_f1"] = float(
-            np.mean(
-                [
-                    _f1(
-                        np.sum(P[:, j] & Y[:, j]),
-                        np.sum(P[:, j] & ~Y[:, j]),
-                        np.sum(~P[:, j] & Y[:, j]),
-                    )
-                    for j in range(P.shape[1])
-                ]
-            )
-        )
+        shape = (len(preds), -1)
+        f1 = _binary_f1(labels.reshape(shape), guesses.reshape(shape), axis=0)
+        out["macro_f1"] = float(np.mean(f1))
     return out
 
 
@@ -163,57 +141,50 @@ def metrics_for_kind(
     ``nll_soft``/``brier_soft`` use every supplied soft target, including rows
     that also have hard gold. Unknown legacy nulls never become hard gold.
     """
-    pairs = list(zip(preds, probs, strict=True))
-    statuses = [
-        hard_label_status(
+    hard, soft, unknown = [], [], 0
+    for row, probability in zip(preds, probs, strict=True):
+        known = hard_label_status(
             kind,
             row.get("labels"),
             row.get("soft"),
             allow_null=NULL_OPTION.id in row.get("choice_ids", []),
             declared=row.get("has_hard_label"),
         )
-        for row, _ in pairs
-    ]
-    hard = [pair for pair, status in zip(pairs, statuses, strict=True) if status is True]
-    soft = [pair for pair in pairs if pair[0].get("soft") is not None]
+        if known is True:
+            hard.append((row, probability))
+        unknown += known is None
+        if row.get("soft") is not None:
+            target = np.asarray(row["soft"], dtype=float)
+            estimate = np.asarray(probability, dtype=float)
+            if target.shape != estimate.shape:
+                raise ValueError("soft targets and probabilities must have the same shape")
+            soft.append((target, estimate))
     reasons: dict[str, str] = {}
     out: dict[str, Any] = {
-        "n": len(pairs),
+        "n": len(preds),
         "n_hard": len(hard),
         "n_soft": len(soft),
-        "n_hard_unknown": sum(status is None for status in statuses),
+        "n_hard_unknown": unknown,
     }
     if hard:
-        hp, hq = zip(*hard, strict=True)
-        out.update({key: value for key, value in _hard_metrics(kind, hp, hq).items() if key != "n"})
+        out.update(_hard_metrics(kind, hard))
         if kind == "noul" and out["auc"] is None:
             reasons["auc"] = "hard_labels_have_only_one_class"
     else:
-        names = (
-            ["accuracy", "auc", "nll", "brier", "ece"]
-            if kind == "noul"
-            else ["accuracy", "macro_f1", "nll", "brier", "ece"]
-            + (["mae_expected"] if kind == "score" else [])
-            if kind in ("choice", "score")
-            else ["exact_match", "micro_f1", "macro_f1", "nll", "brier", "ece"]
-        )
+        if kind == "multi_label":
+            names = ["exact_match", "micro_f1", "macro_f1"]
+        else:
+            names = ["accuracy", "auc" if kind == "noul" else "macro_f1"]
+        names.extend(("nll", "brier", "ece"))
+        if kind == "score":
+            names.append("mae_expected")
         out.update(dict.fromkeys(names))
         reasons.update(dict.fromkeys(names, "no_known_hard_labels"))
     if soft:
-        losses, errors = [], []
-        for row, probability in soft:
-            target = np.asarray(row["soft"], dtype=float)
-            p = np.clip(np.asarray(probability, dtype=float), EPS, 1 - EPS)
-            if p.shape != target.shape:
-                raise ValueError("soft targets and probabilities must have the same shape")
-            if kind in ("choice", "score"):
-                losses.append(float(-(target * np.log(p)).sum()))
-                errors.append(float(((p - target) ** 2).sum()))
-            else:
-                losses.extend((-(target * np.log(p) + (1 - target) * np.log(1 - p))).tolist())
-                errors.extend(((p - target) ** 2).tolist())
-        out["nll_soft"] = float(np.mean(losses))
-        out["brier_soft"] = float(np.mean(errors))
+        targets, estimates = zip(*soft, strict=True)
+        p = np.clip(np.concatenate(estimates), EPS, 1 - EPS)
+        widths = [len(t) for t in targets] if kind in SOFTMAX_TYPES else None
+        out["nll_soft"], out["brier_soft"] = _losses(p, np.concatenate(targets), widths)
     else:
         out.update(nll_soft=None, brier_soft=None)
         reasons.update(nll_soft="no_soft_targets", brier_soft="no_soft_targets")
@@ -228,28 +199,38 @@ def evaluate(
     preds: Sequence[dict[str, Any]], calibration: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Metrics per judgment type; probabilities use the calibration's temperatures if given."""
+
+    def probability(row):
+        kind = row["kind"]
+        return probabilities(
+            kind, row["scores"], temperature_for(calibration, row["task_id"], kind)
+        )
+
+    return _group_metrics(preds, probability)
+
+
+def _group_metrics(preds, probability):
     by_kind: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for p in preds:
         if "labels" in p or p.get("soft") is not None:
             by_kind[p["kind"]].append(p)
-    result = {}
-    for kind, rows in sorted(by_kind.items()):
-        probs = [
-            probabilities(kind, r["scores"], temperature_for(calibration, r["task_id"], kind))
-            for r in rows
-        ]
-        result[kind] = metrics_for_kind(kind, rows, probs)
-    return result
+    return {
+        kind: metrics_for_kind(kind, rows, [probability(r) for r in rows])
+        for kind, rows in sorted(by_kind.items())
+    }
 
 
-def prior_probabilities(train_preds: Sequence[dict[str, Any]]) -> dict[tuple, list[float]]:
+def _prior_key(row):
+    return row["task_id"], row["kind"], tuple(row["choice_ids"])
+
+
+def prior_probabilities(train_preds: Iterable[dict[str, Any]]) -> dict[tuple, list[float]]:
     """Mean training target per (task, kind, option set): the no-information baseline."""
-    sums: dict[tuple, np.ndarray] = {}
+    sums = defaultdict(float)
     counts: dict[tuple, int] = defaultdict(int)
     for p in train_preds:
-        key = (p["task_id"], p["kind"], tuple(p["choice_ids"]))
-        vec = np.array(p["target"], dtype=float)
-        sums[key] = sums.get(key, np.zeros_like(vec)) + vec
+        key = _prior_key(p)
+        sums[key] += np.asarray(p["target"], dtype=float)
         counts[key] += 1
     return {k: (sums[k] / counts[k]).tolist() for k in sums}
 
@@ -257,18 +238,14 @@ def prior_probabilities(train_preds: Sequence[dict[str, Any]]) -> dict[tuple, li
 def evaluate_prior(
     preds: Sequence[dict[str, Any]], priors: dict[tuple, list[float]]
 ) -> dict[str, Any]:
-    by_kind: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for p in preds:
-        if "labels" in p or p.get("soft") is not None:
-            by_kind[p["kind"]].append(p)
-    result = {}
-    for kind, rows in sorted(by_kind.items()):
-        probs = []
-        for r in rows:
-            k = max(1, len(r["choice_ids"]))
-            default = (
-                [0.5] if kind == "noul" else ([1.0 / k] * k if kind != "multi_label" else [0.5] * k)
-            )
-            probs.append(priors.get((r["task_id"], kind, tuple(r["choice_ids"])), default))
-        result[kind] = metrics_for_kind(kind, rows, probs)
-    return result
+    def probability(row):
+        key = _prior_key(row)
+        if key in priors:
+            return priors[key]
+        _, kind, ids = key
+        if kind == "noul":
+            return [0.5]
+        k = max(1, len(ids))
+        return [0.5 if kind == "multi_label" else 1.0 / k] * k
+
+    return _group_metrics(preds, probability)

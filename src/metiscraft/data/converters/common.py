@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from metiscraft.data.contract import Group, Input, Record
 from metiscraft.data.converters import Converter, ConverterContext
 
 SHARD = re.compile(r"^(?P<split>.+?)-\d{5}-of-\d{5}\.parquet$")
@@ -38,14 +40,14 @@ def parquet_files(ctx: ConverterContext, split: str) -> list[Path]:
 def iter_parquet(files: list[Path], max_rows: int | None = None) -> Iterator[dict[str, Any]]:
     import pyarrow.parquet as pq
 
-    count = 0
-    for path in files:
-        for batch in pq.ParquetFile(path).iter_batches(batch_size=2048):
-            for row in batch.to_pylist():
-                if max_rows is not None and count >= max_rows:
-                    return
-                yield row
-                count += 1
+    batches = (
+        batch for path in files for batch in pq.ParquetFile(path).iter_batches(batch_size=2048)
+    )
+    yield from islice((row for batch in batches for row in batch.to_pylist()), max_rows)
+
+
+def parquet_rows(ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+    return iter_parquet(parquet_files(ctx, split), ctx.max_rows)
 
 
 def read_card(raw_dir: Path) -> dict[str, Any]:
@@ -92,12 +94,21 @@ def humanize(label: str) -> str:
     return label.replace("_", " ").strip()
 
 
-def argmax(values: list[float]) -> int:
-    return max(range(len(values)), key=values.__getitem__)
+def split_labels(ctx: ConverterContext, feature: str) -> list[str]:
+    return class_names(read_card(ctx.raw_dir), feature, ctx.entry.config)
 
 
-def is_one_hot(values: list[float]) -> bool:
-    return all(v in (0.0, 1.0) for v in values) and sum(values) == 1.0
+def sourced_record(ctx, row, state, question, supervision, origin, **group_fields) -> Record:
+    """单题数据保留来源任务与原分组。Keep source tasks and groups for single-question rows."""
+    return Record(
+        id=f"{ctx.entry.name}:{row['id']}",
+        task_id=f"{ctx.entry.name}/{row['source']}",
+        input=Input(query=row["question"], context={"state": state}),
+        question=question,
+        group=Group(id=row["group_id"], **group_fields),
+        supervision=supervision,
+        provenance=origin,
+    )
 
 
 def provenance(

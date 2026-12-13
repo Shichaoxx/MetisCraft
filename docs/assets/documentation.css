@@ -411,3 +411,19 @@ body:has(.home-hero) .md-header__title--active .md-header__topic + .md-header__t
     align-items: baseline;
   }
 }
+
+/* 正文保持实底，仅在支持时为顶栏添加轻度模糊。Only blur the sticky header. */
+@supports (backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .md-header {
+      background: color-mix(in srgb, var(--metis-paper) 90%, transparent);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+  }
+}
+.md-content :is(h1, h2, h3, h4, [id], :focus-visible) { scroll-margin-top: 4rem; }
+.md-typeset :is(button, input, select, a, summary):focus-visible {
+  outline: 2px solid var(--metis-link);
+  outline-offset: 3px;
+}

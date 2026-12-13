@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0rc1 — Metis V2 preview, unreleased
+
+- Check a recipe, sealed inputs and local base identity before a run with
+  `metiscraft config check recipe.yaml`.
+- Stream mixed JSONL batches in order, preserve previous output on failure and
+  count non-padding input tokens across all sequences in a request.
+- Reuse prompt fragments and skip unused targets and vocabulary projections at inference.
+- Explore SystemOne readouts, the MetisCraft manual and the bilingual recipe catalog.
+  The installation instructions still target the published 0.1.0 release.
+
 ## 0.1.0 — 2026-11-25
 
 The first MetisCraft release packages the training, calibration, evaluation and

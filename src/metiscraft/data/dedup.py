@@ -30,26 +30,22 @@ def eval_first_filter(
             if gid is not None:
                 eval_groups.add(gid)
 
-    hit_groups: set[str] = set()
+    # 仅当输入重合还影响同组其他行时，才需要回查。Only revisit groups with input hits.
+    hit_groups = set()
+    kept = []
     same_input = same_group = 0
     for row in train:
         gid = _group_id(row)
         if row["provenance"]["input_hash"] in eval_hashes:
             same_input += 1
-            if gid is not None:
+            if gid is not None and gid not in eval_groups:
                 hit_groups.add(gid)
-        elif gid is not None and gid in eval_groups:
+        elif gid in eval_groups:
             same_group += 1
-            hit_groups.add(gid)
-
-    kept = []
-    for row in train:
-        gid = _group_id(row)
-        if row["provenance"]["input_hash"] in eval_hashes:
-            continue
-        if gid is not None and gid in hit_groups:
-            continue
-        kept.append(row)
+        else:
+            kept.append(row)
+    if hit_groups:
+        kept = [row for row in kept if _group_id(row) not in hit_groups]
 
     report = {
         "hash_version": HASH_VERSION,

@@ -1,0 +1,90 @@
+/* 手册入口与配方目录共享阅读色板。Use the reading palette for manual links and the recipe catalog. */
+.md-typeset .manual-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 1em;
+  margin-block: 1.5em;
+}
+.md-typeset .manual-start a {
+  border-top: 2px solid var(--metis-rule);
+  padding-block: .65em;
+  font-weight: 600;
+}
+.md-typeset .manual-start a:is(:hover, :focus-visible) { border-color: currentColor; }
+.md-typeset :is(.manual-start, [data-recipe-index]) small {
+  display: block;
+  color: var(--metis-muted);
+  font-size: .9em;
+  font-weight: 400;
+}
+.md-typeset [data-recipe-index] {
+  margin-block: 1.25em;
+  font-size: .92em;
+  line-height: 1.5;
+}
+.md-typeset [data-recipe-index] form:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.35fr auto;
+  gap: .65em;
+  align-items: end;
+  padding: 1em;
+  background: var(--metis-panel);
+  border-radius: .4em;
+}
+.md-typeset [data-recipe-index] label { min-width: 0; font-weight: 550; }
+.md-typeset [data-recipe-index] :is(select, button) {
+  color: var(--metis-ink);
+  background-color: var(--metis-surface);
+  border: 1px solid var(--metis-muted);
+  border-radius: .3em;
+  font: inherit;
+  font-weight: 400;
+  padding-inline: .55em;
+  min-height: 2.75em;
+  cursor: pointer;
+}
+.md-typeset [data-recipe-index] select {
+  display: block;
+  width: 100%;
+  margin-top: .3em;
+  appearance: auto;
+}
+.md-typeset [data-recipe-index] button { color: var(--metis-link); font-weight: 600; }
+.md-typeset [data-recipe-index] output { grid-column: 1 / -1; color: var(--metis-ink); }
+.md-typeset :is([data-recipe-index], .manual-start) :focus-visible {
+  outline: 2px solid var(--metis-link);
+  outline-offset: 3px;
+}
+.md-typeset [data-recipe-index] ul { list-style: none; margin: 0; padding: 0; }
+.md-typeset [data-recipe-index] [data-recipe]:not([hidden]) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 2fr 1.3fr 1.25fr auto;
+  gap: .5em .9em;
+  padding: .85em .25em;
+  border-bottom: 1px solid var(--metis-rule);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.md-typeset [data-recipe] a { display: inline-block; padding-block: .2em; font-weight: 600; }
+.md-typeset [data-recipe] span { color: var(--metis-sage); }
+.md-typeset [data-recipe] a[download] {
+  justify-self: end;
+  color: var(--metis-blue);
+  font-size: .93em;
+  padding: .6em .25em;
+}
+.md-typeset [data-recipe-index] :is([data-recipe], form)[hidden] { display: none; }
+
+/* 窄栏内每条配方分两行，保留键盘的阅读顺序。Keep DOM order in narrow two-line entries. */
+@media (max-width: 760px) {
+  .md-typeset [data-recipe-index] form:not([hidden]) { grid-template-columns: 1fr 1fr; }
+  .md-typeset [data-recipe-index] [data-recipe]:not([hidden]) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .md-typeset [data-recipe] div:nth-child(2) { text-align: end; }
+}
+@media (max-width: 540px) {
+  .md-typeset [data-recipe-index] form:not([hidden]) { grid-template-columns: 100%; }
+  .md-typeset [data-recipe-index] select { font-size: max(1em, 16px); }
+}

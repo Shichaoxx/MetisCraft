@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "metiscraft"
-version = "0.1.0"
+version = "0.2.0rc1"
 description = "A toolkit for training, reproducing, calibrating and serving JevLike decision models."
 dynamic = ["readme"]
 license = "Apache-2.0"
@@ -68,6 +68,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.hatch.build.targets.sdist]

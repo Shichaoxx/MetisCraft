@@ -9,20 +9,38 @@ already exists only verifies it.
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
-from collections.abc import Iterable, Iterator
+import shutil
+import tempfile
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from metiscraft import __version__
+
 SUMS_FILE = "SHA256SUMS"
 META_FILE = "dataset.yaml"
 ROLES = ("train", "calib", "dev", "test", "eval_only")
 EVAL_ONLY_ROLES = ("test", "eval_only")
+
+
+def purpose_files(files: dict[str, str]) -> dict[str, list[str]]:
+    """划分用途与清单共用同一规则。Share role rules between writing and validation."""
+    return {
+        "algorithm_input.json": [
+            path for role, path in files.items() if role not in EVAL_ONLY_ROLES
+        ],
+        "eval_only.json": [path for role, path in files.items() if role in EVAL_ONLY_ROLES],
+    }
 
 
 class IntegrityError(RuntimeError):
@@ -45,10 +63,8 @@ def list_files(root: Path) -> list[Path]:
             path = Path(dirpath) / name
             if path.is_symlink():
                 raise IntegrityError(f"symlinks are not allowed: {path}")
-        for name in filenames:
-            path = Path(dirpath) / name
-            if path.relative_to(root).as_posix() != SUMS_FILE:
-                files.append(path)
+        folder = Path(dirpath)
+        files.extend(folder / name for name in filenames if folder != root or name != SUMS_FILE)
     return sorted(files, key=lambda p: p.relative_to(root).as_posix())
 
 
@@ -59,7 +75,8 @@ def write_sha256sums(root: Path) -> Path:
     return sums
 
 
-def verify_sha256sums(root: Path) -> int:
+def read_sha256sums(root: Path) -> dict[str, str]:
+    """分词器与数据集采用同一清单语法。Parse tokenizer and dataset manifests uniformly."""
     sums = root / SUMS_FILE
     if not sums.is_file():
         raise IntegrityError(f"{root}: missing {SUMS_FILE}")
@@ -70,14 +87,18 @@ def verify_sha256sums(root: Path) -> int:
         digest, _, rel = line.partition("  ")
         if not rel or rel.startswith("/") or ".." in Path(rel).parts:
             raise IntegrityError(f"{root}: bad entry in {SUMS_FILE}: {line!r}")
+        if rel in listed:
+            raise IntegrityError(f"{root}: duplicate entry in {SUMS_FILE}: {rel}")
         listed[rel] = digest
+    return listed
+
+
+def verify_sha256sums(root: Path) -> int:
+    listed = read_sha256sums(root)
     actual = {p.relative_to(root).as_posix(): p for p in list_files(root)}
-    problems = []
-    for rel in sorted(set(listed) - set(actual)):
-        problems.append(f"missing {rel}")
-    for rel in sorted(set(actual) - set(listed)):
-        problems.append(f"unlisted {rel}")
-    for rel in sorted(set(listed) & set(actual)):
+    problems = [f"missing {rel}" for rel in sorted(listed.keys() - actual)]
+    problems.extend(f"unlisted {rel}" for rel in sorted(actual.keys() - listed))
+    for rel in sorted(listed.keys() & actual):
         if sha256_file(actual[rel]) != listed[rel]:
             problems.append(f"changed {rel}")
     if problems:
@@ -101,11 +122,7 @@ def read_jsonl(path: Path, limit: int | None = None) -> Iterator[dict[str, Any]]
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0):
         raise ValueError("limit must be a positive integer")
     with open(path, encoding="utf-8") as fh:
-        for i, line in enumerate(fh):
-            if limit is not None and i >= limit:
-                break
-            if line.strip():
-                yield json.loads(line)
+        yield from (json.loads(line) for line in islice(fh, limit) if line.strip())
 
 
 @dataclass(frozen=True)
@@ -139,13 +156,11 @@ class DatasetVersion:
     def split_path(self, role: str) -> Path:
         if role not in ROLES:
             raise ValueError(f"unknown split role {role!r}; roles: {', '.join(ROLES)}")
-        if role in EVAL_ONLY_ROLES:
-            return self.derived_dir / "eval_only" / f"{role}.jsonl"
-        return self.derived_dir / f"{role}.jsonl"
+        folder = self.derived_dir / "eval_only" if role in EVAL_ONLY_ROLES else self.derived_dir
+        return folder / f"{role}.jsonl"
 
     def meta(self) -> dict[str, Any]:
-        with open(self.meta_path, encoding="utf-8") as fh:
-            return yaml.safe_load(fh)
+        return yaml.safe_load(self.meta_path.read_text("utf-8"))
 
     def has_split(self, role: str) -> bool:
         return self.split_path(role).is_file()
@@ -155,6 +170,72 @@ class DatasetVersion:
         if not path.is_file():
             raise FileNotFoundError(f"{self.name}@{self.version} has no {role} split")
         return list(read_jsonl(path, limit))
+
+    @contextmanager
+    def staging(self, parent: Path | None = None) -> Iterator[DatasetVersion]:
+        """只发布校验完整的版本。Publish only a fully verified directory."""
+        destination = self.root.parent
+        destination.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".stage-", dir=parent or destination) as tmp:
+            stage = DatasetVersion(Path(tmp) / self.name / self.version)
+            stage.raw_dir.mkdir(parents=True)
+            yield stage
+            write_sha256sums(stage.root)
+            stage.verify()
+            try:
+                self._publish(stage.root)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                # 跨盘时先复制到目标盘的隐藏目录。Copy across devices before publication.
+                with tempfile.TemporaryDirectory(prefix=".publish-", dir=destination) as local:
+                    copy = DatasetVersion(Path(local) / self.version)
+                    shutil.copytree(stage.root, copy.root, symlinks=True)
+                    copy.verify()
+                    self._publish(copy.root)
+
+    def _publish(self, directory: Path) -> None:
+        if self.root.exists() or self.root.is_symlink():
+            raise FileExistsError(f"{self.root}: another import created this version")
+        directory.rename(self.root)
+
+    def write_splits(
+        self,
+        roles: Mapping[str, Iterable[dict[str, Any]]],
+        origins: Mapping[str, str],
+        manifests: Mapping[str, Any],
+        **metadata: Any,
+    ) -> None:
+        """统一记录划分、用途和版本元数据。Write splits, purposes and version metadata."""
+        splits = {}
+        for role, rows in roles.items():
+            path = self.split_path(role)
+            splits[role] = {
+                "file": path.relative_to(self.root).as_posix(),
+                "rows": write_jsonl(path, rows),
+                "from": origins[role],
+            }
+        files = purpose_files({role: info["file"] for role, info in splits.items()})
+        self.manifests_dir.mkdir()
+        purposes = {name: {"files": paths} for name, paths in files.items()}
+        for name, content in {**manifests, **purposes}.items():
+            if Path(name).name != name:
+                raise ValueError(f"expected a manifest file name, got {name!r}")
+            text = content if isinstance(content, str) else json.dumps(content, indent=2) + "\n"
+            (self.manifests_dir / name).write_text(text, encoding="utf-8")
+        meta = {
+            "name": self.name,
+            "version": self.version,
+            "status": "ready",
+            "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "metiscraft_version": __version__,
+            **metadata,
+            "splits": splits,
+            "eval_frozen": True,
+        }
+        self.meta_path.write_text(
+            yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), "utf-8"
+        )
 
     def verify(self) -> int:
         if not self.meta_path.is_file():
@@ -168,11 +249,9 @@ class DatasetVersion:
 
 def list_versions(data_root: Path, name: str) -> list[DatasetVersion]:
     base = Path(data_root) / name
-    if not base.is_dir():
-        return []
     return [
         DatasetVersion(p)
-        for p in sorted(base.iterdir())
+        for p in sorted(base.glob("*"))
         if p.is_dir() and not p.name.startswith((".", "_")) and (p / META_FILE).is_file()
     ]
 

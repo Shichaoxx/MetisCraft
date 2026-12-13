@@ -1,7 +1,7 @@
 name: documentation
 
 on:
-  # Publication is an explicit action after repository/Pages configuration.
+  # 手动发布前复用 CI 校验。Run the CI checks before manual publication.
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,19 @@ jobs:
       - run: pip install -r docs/requirements.txt
       - run: python scripts/build_docs.py
       - run: python scripts/check_docs.py
+      - run: python scripts/check_examples.py
+      - run: python scripts/check_public_surface.py --site build/documentation/site
+      - run: PYTHONPATH=src python docs/cookbook/src/recipe_reference.py --check
+      - name: Browser acceptance before upload
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/browsers
+        run: |
+          python -m pip install playwright==1.66.0
+          python -m playwright install --with-deps --only-shell chromium
+          driver=$(python -c 'import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / "driver")')
+          browser=$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)
+          "$driver/node" scripts/qa_documentation.cjs --module "$driver/package" \
+            --browser "$browser" --site build/documentation/site --output "$RUNNER_TEMP/qa"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build/documentation/site

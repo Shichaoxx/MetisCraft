@@ -83,7 +83,7 @@ def site_navigation(lang):
     return [
         item("首页", "Home", "index.md"),
         {
-            "1. JevLike": [
+            "1. SystemOne": [
                 item("决策模型研究", "Decision model research", "jevlike/index.md"),
                 item(
                     "基础原理",
@@ -213,6 +213,27 @@ def site_navigation(lang):
     ]
 
 
+def home_data():
+    """从配对实测记录读取图表数据。Use only recorded paired evaluations."""
+    path = ROOT / "recipes/banking77_jevlike/results.json"
+    models = json.loads(path.read_text("utf-8"))["models"]
+    variants = (
+        "original",
+        "reordered",
+        "new_distractors",
+        "expanded",
+        "paraphrased",
+        "criteria_swapped",
+    )
+    data = {}
+    for name in ("tev1", "jevforge", "kev"):
+        run = models[name]
+        if run["messages"] != 959:
+            raise ValueError("Update both home pages for the new sample size")
+        data[name] = [run["variants"][v]["correct"] for v in variants]
+    return json.dumps(data, separators=(",", ":"))
+
+
 def main():
     if BUILD.exists():
         shutil.rmtree(BUILD)  # Only this script's ignored, reproducible build output.
@@ -331,6 +352,8 @@ def main():
     for source in sources:
         dest = mapping[source.resolve()]
         content = source.read_text(encoding="utf-8")
+        if dest == Path(dest.parts[0]) / "index.md":
+            content = content.replace("data-paired-results", f"data-paired-results='{home_data()}'")
         # Keep copyable tutorial commands on the same deployment as their data.
         content = content.replace(ORIGIN + DEFAULT_PREFIX, ORIGIN + PREFIX)
         content = re.sub(
@@ -359,9 +382,9 @@ def main():
             "site_name": "Metis",
             "site_url": f"{ORIGIN}{PREFIX}{lang}/",
             "site_description": (
-                "JevLike 决策模型研究、MetisCraft 开发手册与可复现实验。"
+                "SystemOne 决策模型研究、MetisCraft 开发手册与可复现实验。"
                 if zh
-                else "JevLike model research, the MetisCraft manual and reproducible experiments."
+                else "SystemOne model research, the MetisCraft manual and reproducible experiments."
             ),
             "docs_dir": f"sources/{lang}",
             "site_dir": f"site/{lang}",
@@ -372,6 +395,8 @@ def main():
                 PREFIX + "assets/site.css",
                 PREFIX + "assets/documentation.css",
                 PREFIX + "assets/home.css",
+                PREFIX + "assets/systemone.css",
+                PREFIX + "assets/cookbook-index.css",
                 PREFIX + "assets/katex/katex.min.css",
             ],
             "extra_javascript": [
@@ -380,6 +405,9 @@ def main():
                 PREFIX + "assets/figures.js",
                 PREFIX + "assets/language-map.js",
                 PREFIX + "assets/documentation.js",
+                PREFIX + "assets/home.js",
+                PREFIX + "assets/systemone.js",
+                PREFIX + "assets/cookbook-index.js",
             ],
         }
         config = "[project]\n" + "\n".join(f"{k} = {toml(v)}" for k, v in project.items())
@@ -455,6 +483,20 @@ pymdownx.arithmatex.generic = true
                 r'<img loading="lazy" decoding="async"\1>',
                 html,
             )
+            # 只在使用组件的页面加载对应资源。Load interactive features only where used.
+            for asset, marker in (
+                ("home", "home-hero"),
+                ("systemone", "systemone-lab"),
+                ("cookbook-index", "data-recipe-index"),
+            ):
+                if marker not in html:
+                    html = re.sub(
+                        rf'<script[^>]*src="[^"]*/assets/{asset}\.js"[^>]*></script>', "", html
+                    )
+                if marker not in html and not (
+                    asset == "cookbook-index" and "manual-start" in html
+                ):
+                    html = re.sub(rf'<link[^>]*href="[^"]*/assets/{asset}\.css"[^>]*>', "", html)
             if 'class="arithmatex"' not in html:
                 html = re.sub(
                     r'<script\b[^>]*src="[^"]*/katex/katex\.min\.js"[^>]*></script>', "", html

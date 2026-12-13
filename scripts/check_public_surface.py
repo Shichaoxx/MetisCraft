@@ -57,6 +57,28 @@ def main():
         )
 
     pages = policy["pages"]
+    # 安装链接跟随稳定版，源码和变更日志跟随候选版。
+    # Pin install links to the stable release and source references to the candidate.
+    stable = policy["version"]
+    project = (root / "pyproject.toml").read_text("utf-8")
+    (version,) = re.findall(r'^version\s*=\s*"([^"]+)"', project, re.M)
+    package = (root / "src/metiscraft/__init__.py").read_text("utf-8")
+    check(f'__version__ = "{version}"' in package, "source and package versions differ")
+    for lang, suffix in (("zh", "_zh"), ("en", "")):
+        guide = (root / f"docs/{lang}/installation.md").read_text("utf-8")
+        readme = (root / f"README{suffix}.md").read_text("utf-8")
+        changes = (root / f"CHANGELOG{suffix}.md").read_text("utf-8")
+        check(f"## {version} " in changes, f"{lang} changelog lacks {version}")
+        for doc in (guide, readme):
+            check(f"metiscraft[serve]=={stable}" in doc, f"{lang} install pin differs")
+            check(f"/releases/tag/v{stable}" in doc, f"{lang} release link differs")
+            check(version in doc, f"{lang} source version missing")
+        for name in (
+            f"metiscraft-{stable}-py3-none-any.whl",
+            f"metiscraft-{stable}.tar.gz",
+            "SHA256SUMS",
+        ):
+            check(f"/releases/download/v{stable}/{name}" in guide, f"{lang} lacks {name}")
     destinations = public_destinations(policy)
     pairs = policy.get("language_pairs", {})
     paired = [name for pair in pairs.values() for name in pair.values()]

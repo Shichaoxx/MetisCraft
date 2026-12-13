@@ -26,17 +26,25 @@ These 0.6B recipes share the [pinned Qwen3-0.6B-Base configuration](https://hugg
 
 ## Third-party projects at pinned revisions
 
+<span id="projects"></span>
+
+On 2026-12-12 we revisited the upstream descriptions below. The architecture table still refers to its pinned revisions. [Filter the SystemOne index](jevlike/index.md#community) by readout or experimental evidence.
+
+- [Tev1](https://github.com/togethercomputer/tev1) provides a training example using the original vocabulary head. Some historical job settings remain unknown. [JevForge](https://github.com/zwliJay/jev-forge) describes candidate branches from a shared prefix. [Kev](https://github.com/jaredpalmer/kev) documents its pointer head and question isolation. Check which runtime path ran before comparing costs.
+- [JevAny](https://github.com/SimpleJev/JevAny) also describes a training-free choice-token option alongside the two native readouts. [Clef’s model card](https://huggingface.co/Cloudflare/clef) describes joint scoring across questions. We did not run either benchmark.
+- [Jebadiah’s upstream instructions](https://github.com/getainode/jebadiah) now list data builders and hash manifests. The [v2 synthetic pool](https://huggingface.co/datasets/frontier-infra/jebadiah-synth-v2) has a public preview. A reproduction should check the actual training mixture and pool hashes before matching evaluation IDs, templates and answer codes. This review only confirmed the pages are available.
+
 This table records external sources and package adaptation status. Apart from the explicitly reported Tev1 accuracy reproduction, mechanism inspection does not establish training, importing or reproducing these checkpoints.
 
 | Project | Mechanism and license evidence | MetisCraft status |
 |---|---|---|
 | [Tev1][gh-tev1] / [4B weights][hf-tev1] | Qwen3.5-4B + existing LM head, LoRA SFT; code MIT, weight-card license undeclared | [Architecture and reproduction](reproductions/tev1.md): 4B predeclared accuracy criteria met; per-question comparison complete, hosted training not recovered |
-| [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | Answer token; code/weights Apache-2.0 | Same-family retraining is possible; not reproduced; synthetic-pool availability unverified |
+| [jebadiah][gh-jebadiah] / [4b-v2][hf-jebadiah] | Answer token; code/weights Apache-2.0 | Same-family retraining is possible. Synthetic data page located, pool hashes unchecked. No reproduction yet. |
 | [Hmm][gh-hmm] / [weights][hf-hmm] | Answer token; code MIT, weights Apache-2.0 | Not reproduced; synthetic data and per-question results absent from the reviewed repository |
 | [JevForge][gh-jevforge] / [weights][hf-jevforge] | Independent-candidate scalar head, code declares MIT, weights Apache-2.0 | MetisCraft pairs recipe for text choice and a separate run of the released 0.8B checkpoint. |
 | [Kev][gh-kev] / [weights][hf-kev] | Pointer, code and weights Apache-2.0 | MetisCraft implements the one-question readout. The paired experiment also runs the released Kev-0.6B. |
 | [Clef][hf-clef] | Joint schema; weights Apache-2.0 | Mechanism comparison; not implemented, training data/history unverified |
-| [d3][hf-d3] / [d3-ultra][hf-d3ultra] | Fixed slots; Apache-2.0, with non-causal attention requirements | Not directly supported by the two current readouts; weights cannot be loaded directly |
+| [d3][hf-d3] / [d3-ultra][hf-d3ultra] | Fixed slots; Apache-2.0, with non-causal attention requirements | Mechanism reviewed. MetisCraft cannot load the fixed-slot weights directly. |
 | [mammoth-1][hf-mammoth] | readout.json declares slot_lm, 256 slots; MIT | Pinned source verifies slot_lm and block-bidirectional full-attention; actual training history, 6.21M records and 72×GB300 remain author reports, not reproduced |
 | [ms-swift][gh-msswift] | Decision training/inference/temperature calibration; Apache-2.0 | Existing framework capabilities; MetisCraft has no head-format/backend integration |
 | [Unsloth][gh-unsloth] | Decision-model interface; repository Apache-2.0, reviewed decision.py AGPL-3.0-only | Source comparison only; decision implementation neither run nor copied |

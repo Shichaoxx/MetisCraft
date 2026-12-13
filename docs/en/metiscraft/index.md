@@ -1,26 +1,63 @@
 # MetisCraft manual
 
-A MetisCraft recipe brings together data preparation, training, calibration and evaluation for a decision model. If you already have a run directory, go directly to prediction and serving below.
+One support message can raise two questions. Which queue should handle it (`choice`)? Is it urgent (`noul`)? A single YAML recipe trains, calibrates and evaluates a model for both decisions. The resulting artifact accepts JSONL input and HTTP requests. [See the request and recorded response](../cookbook/decision.md)
 
-![One Recipe: Sealed Inputs, Hash-Bound Artifacts and Guarded Serving](../../visuals/figures/atlas-system-lifecycle.en.svg)
-
-[Light SVG](../../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../../visuals/figures/atlas-system-lifecycle.en.dark.svg)
+<nav class="manual-start" aria-label="Choose a starting point">
+  <a href="../cookbook/first-model.md"><small>New to MetisCraft</small>Run the CPU tutorial</a>
+  <a href="../cookbook/own-task.md"><small>Labeled data ready</small>Train your own model</a>
+  <a href="../serving.md"><small>Existing run</small>Load and predict</a>
+</nav>
 
 ## Installation and first run
 
-Follow the [installation guide](../installation.md) to install the package. The Cookbook’s [first model tutorial](../cookbook/first-model.md) walks through a CPU run from preparing example data to loading the trained artifact.
+Choose an environment in the [installation guide](../installation.md). Check the package with `metiscraft --version`. For a source checkout, also record `git rev-parse HEAD` since different commits can share a package version.
+
+- **Release 0.1.0** supports answer tokens and scalar heads with list or independent candidate layouts. The [CPU tutorial](../cookbook/first-model.md) runs two training steps on a tiny random base to verify the workflow from data import to HTTP.
+- **The main branch (0.2.0rc1)** also supports JevForge prompts and the Kev pointer head. The [paired experiment](../../../recipes/banking77_jevlike/README_en.md) relies on the matching source and local data preparation scripts. Use code and recipes from the same commit.
 
 ## Data, training and calibration
 
-1. [Prepare your data](../data.md). A Record describes the input, task and label. Assign separate data to training, calibration and evaluation.
-2. [Train and evaluate](../training.md). Choose a base model and readout, fit temperature on the calibration set and read metrics on the evaluation set. Look up individual settings in the [recipe reference](../recipe-reference.md).
+![One recipe from sealed inputs to a verified artifact and service](../../visuals/figures/atlas-system-lifecycle.en.svg)
+
+[Light SVG](../../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../../visuals/figures/atlas-system-lifecycle.en.dark.svg)
+
+| Step | Action | Check |
+|---|---|---|
+| 01 Define the task | Specify the question, candidates and labels in a [Record](../data.md) | Group questions from one message together and keep their own `id` and `task_id` |
+| 02 Prepare data | Use `data prepare` for built-in data or `data import` for a local manifest | Run `data verify` and inspect labels and splits with `data show` |
+| 03 Configure | [Prepare a base and recipe](../training.md), then review `config show` | Check paths, readout, length budget and tuning method |
+| 04 Train and calibrate | The `train` command fits the model on `train` and temperature on `calib` | Keep the run configuration, data version and base identity |
+| 05 Evaluate | Select on dev and use the independent test split after freezing the model | Compare model, temperature and prior metrics in `report.md`, then inspect individual predictions |
+
+After importing data in the CPU tutorial workspace, inspect the configuration and two records without starting training.
+
+```bash
+metiscraft config show recipe.yaml
+metiscraft data show quickstart --version synthetic-v1 --split train -n 2 --data-root ./data
+```
+
+`config show` resolves the recipe, overrides and paths. In the 0.2.0rc1 source, [`metiscraft config check recipe.yaml`](../training.md#preflight) also verifies the local data and base. Check available memory separately. Before a full run, check whether the tutorial's `train.max_steps` is still overriding the epoch budget. [Choose a tuning method](../training.md#finetuning) · [Recipe fields](../recipe-reference.md)
 
 ## Prediction and serving
 
-To check which readout a recipe uses, what training saves and how calibration is tied to an artifact, see [model architecture and training artifacts](model-and-artifacts.md).
+Start from a run directory containing `artifact/`. Place `calibration/` alongside it so the loader can check that the calibration belongs to this artifact. [Model architecture and training artifacts](model-and-artifacts.md)
 
-[Load and serve an artifact](../serving.md) covers loading a run, predicting batches of Records and starting the HTTP service. The `/v1/systemone` endpoint accepts `noul`, `choice` and `score`. For `multi_label`, use a scalar-readout artifact with the Python predictor or the batch Record JSONL interface.
+- **Batch files**  `metiscraft predict` returns JSONL in input order. Records cover all four judgment types, including multiple labels.
+- **Python**  Load once with `Predictor.load`, then call `predict_records`. Inspect raw scores, probabilities, decisions and calibration fallback information for each row.
+- **HTTP**  Install the `serve` extra and run `metiscraft serve`. The `/v1/systemone` endpoint accepts `noul`, `choice` and `score`. Multi-task models need a mapping from question names to training task IDs.
+
+[Prediction commands and task mapping](../serving.md) · [Field semantics and Python example](../interfaces.md#predict-example) · [Concepts and tensors](../tensor-analysis/index.md)
+
+## Troubleshooting { #troubleshooting }
+
+| Symptom | Next check |
+|---|---|
+| The recipe rejects `pointer` or `jevforge` | Compare [version support](../compatibility.md#source-features) and check that code and recipe come from the same revision |
+| An existing version or split overlap blocks import | Compare the manifest, input hashes and groups. Correct the splits and import a new version, keeping the old one intact |
+| Inputs exceed the length limit or GPU memory runs out | Check that candidates fit, then reduce the microbatch size. Independent pairs expand each question into one sequence per candidate |
+| A relocated base fails to load | Point `--base-path` to the identical sealed directory and check weights, tokenizer and provenance |
+| Python and HTTP return different ordinal scores | Records return the most probable level index. HTTP returns the expected zero-based index. Compare task, candidate order and probabilities first |
 
 ## Reference
 
-The [interface and artifact reference](../interfaces.md) describes judgment types, response fields and Python entry points. Check [compatibility](../compatibility.md) for environment and artifact-version requirements and [limitations](../limitations.md) for supported use cases.
+[Interface and artifact contracts](../interfaces.md) · [Runtime and compatibility](../compatibility.md) · [Limitations](../limitations.md) · [Changelog](../../../CHANGELOG.md)

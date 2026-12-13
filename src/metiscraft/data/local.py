@@ -4,38 +4,29 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
-import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from metiscraft import __version__
 from metiscraft.config import canonical_sha256
-from metiscraft.data.contract import HASH_VERSION, Record
-from metiscraft.data.store import ROLES, DatasetVersion, write_jsonl, write_sha256sums
+from metiscraft.data.contract import HASH_VERSION, Provenance, Record
+from metiscraft.data.store import ROLES, DatasetVersion
 from metiscraft.data.usage import record_input_hash, validate_split_isolation
+
+PathComponent = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
 
 
 class LocalManifest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str
-    version: str
+    name: PathComponent
+    version: PathComponent
     source: str = Field(min_length=1)
     license: str = Field(min_length=1)
     terms: list[str]
     splits: dict[str, str]
-
-    @field_validator("name", "version")
-    @classmethod
-    def safe_component(cls, value: str) -> str:
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
-            raise ValueError("name/version must be a single alphanumeric-led path component")
-        return value
 
     @field_validator("splits")
     @classmethod
@@ -80,8 +71,7 @@ def import_dataset(manifest_path: Path, data_root: Path) -> DatasetVersion:
             raise FileExistsError(
                 f"{target.root}: version exists with different local inputs; choose a new version"
             )
-        # Keep identical historical imports byte-for-byte; only new versions use
-        # the current converter's normalization and validation semantics.
+        # 仅对新版本执行规范化，旧版本原样返回。Preserve identical legacy imports.
         return target
 
     for role, relative in spec.splits.items():
@@ -90,17 +80,7 @@ def import_dataset(manifest_path: Path, data_root: Path) -> DatasetVersion:
             if not line.strip():
                 continue
             try:
-                value = json.loads(line)
-                rec = Record.model_validate(value)
-                if rec.supervision is not None:
-                    supervision = value["supervision"]
-                    if supervision.get("has_hard_label") is None:
-                        supervision["has_hard_label"] = rec.supervision.labels is not None or (
-                            "labels" in supervision
-                            and rec.question.type == "choice"
-                            and rec.question.allow_null
-                        )
-                        rec = Record.model_validate(value)
+                rec = Record.model_validate(json.loads(line), context="local_import")
                 if not rec.id.strip() or not rec.task_id.strip():
                     raise ValueError("record id and task_id must be nonempty")
                 if rec.id in ids:
@@ -110,18 +90,18 @@ def import_dataset(manifest_path: Path, data_root: Path) -> DatasetVersion:
                 ids.add(rec.id)
                 row = rec.model_dump(mode="json", exclude_none=True)
                 original = row.get("provenance")
-                row["provenance"] = {
-                    "dataset": spec.name,
-                    "source": spec.source,
-                    "split": role,
-                    "index": index,
-                    "converter": "local_record_jsonl",
-                    "converter_version": "2",
-                    "input_hash": record_input_hash(row),
-                    "label_form": "soft" if rec.supervision.soft is not None else "hard",
-                    "extra": {"imported_provenance": original} if original else {},
-                }
-                rows.append(Record.model_validate(row).model_dump(mode="json", exclude_none=True))
+                row["provenance"] = Provenance(
+                    dataset=spec.name,
+                    source=spec.source,
+                    split=role,
+                    index=index,
+                    converter="local_record_jsonl",
+                    converter_version="2",
+                    input_hash=record_input_hash(row),
+                    label_form="soft" if rec.supervision.soft is not None else "hard",
+                    extra={"imported_provenance": original} if original else {},
+                ).model_dump(mode="json", exclude_none=True)
+                rows.append(row)
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"{relative}:{index}: {exc}") from exc
         if not rows:
@@ -129,73 +109,29 @@ def import_dataset(manifest_path: Path, data_root: Path) -> DatasetVersion:
         rows_by_role[role] = rows
     validate_split_isolation(rows_by_role)
 
-    target.root.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".local-import-", dir=target.root.parent) as tmp:
-        stage = DatasetVersion(Path(tmp) / spec.version)
-        stage.raw_dir.mkdir(parents=True)
-        stage.manifests_dir.mkdir(parents=True)
+    with target.staging() as stage:
         (stage.raw_dir / "manifest.yaml").write_text(
-            yaml.safe_dump(spec.model_dump(), sort_keys=False, allow_unicode=True),
-            "utf-8",
+            yaml.safe_dump(spec.model_dump(), sort_keys=False, allow_unicode=True), "utf-8"
         )
-        split_meta = {}
-        for role, rows in rows_by_role.items():
-            (stage.raw_dir / f"{role}.jsonl").write_bytes(raw[role])
-            path = stage.split_path(role)
-            split_meta[role] = {
-                "file": path.relative_to(stage.root).as_posix(),
-                "rows": write_jsonl(path, rows),
-                "from": spec.splits[role],
-            }
-        for name, roles in (
-            ("algorithm_input.json", {"train", "calib", "dev"}),
-            ("eval_only.json", {"test", "eval_only"}),
-        ):
-            (stage.manifests_dir / name).write_text(
-                json.dumps(
-                    {"files": [m["file"] for r, m in split_meta.items() if r in roles]},
-                    indent=2,
-                )
-                + "\n",
-                "utf-8",
-            )
-        (stage.manifests_dir / "local_import.json").write_text(
-            json.dumps(
-                {
-                    "sha256": fingerprint,
-                    "hash_version": HASH_VERSION,
-                    "source_files": source_hashes,
-                },
-                indent=2,
-            )
-            + "\n",
-            "utf-8",
-        )
-        meta = {
-            "name": spec.name,
-            "version": spec.version,
-            "status": "ready",
-            "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "metiscraft_version": __version__,
-            "tier": "local",
-            "source": {"local": spec.source, "files": source_hashes},
-            "license": spec.license,
-            "terms": spec.terms,
-            "judgment": sorted(
-                {r["question"]["type"] for rows in rows_by_role.values() for r in rows}
-            ),
-            "converter": {"name": "local_record_jsonl", "version": "2"},
-            "splits": split_meta,
-            "eval_frozen": True,
-            "local_import_sha256": fingerprint,
+        for role, content in raw.items():
+            (stage.raw_dir / f"{role}.jsonl").write_bytes(content)
+        imported = {
+            "sha256": fingerprint,
+            "hash_version": HASH_VERSION,
+            "source_files": source_hashes,
         }
-        stage.meta_path.write_text(
-            yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), "utf-8"
+        stage.write_splits(
+            rows_by_role,
+            spec.splits,
+            {"local_import.json": imported},
+            tier="local",
+            source={"local": spec.source, "files": source_hashes},
+            license=spec.license,
+            terms=spec.terms,
+            judgment=sorted(
+                {row["question"]["type"] for rows in rows_by_role.values() for row in rows}
+            ),
+            converter={"name": "local_record_jsonl", "version": "2"},
+            local_import_sha256=fingerprint,
         )
-        write_sha256sums(stage.root)
-        stage.verify()
-        # Rename only a completed version; never expose a partially copied dataset.
-        if target.root.exists():
-            raise FileExistsError(f"{target.root}: another import created this version")
-        stage.root.rename(target.root)
     return target

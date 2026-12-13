@@ -18,7 +18,7 @@ fallbacks in each stack. Pair every reported result with its denominator,
 comparison and limitations. Distinguish a prediction's probability from accuracy
 over a dataset.
 
-Metis opens in Chinese. The three home links lead directly to JevLike research,
+Metis opens in Chinese. The three home links lead directly to SystemOne research,
 the MetisCraft software manual and Cookbook experiments. Existing articles keep
 their published addresses. Keep implementation research tied to the inspected
 versions and link experimental results to the run or reproduction record.
@@ -27,7 +27,9 @@ Use the small day and night versions of 小墨 for an occasional tutorial note.
 The character reference archive belongs in developer materials.
 
 The two home pages share [home.css](docs/assets/home.css) and the same section
-order. For diagrams, give each stage a readable label, keep the mobile reading
+order. The default view introduces the research first. The `?view=lab` preview
+opens with the paired Banking77 comparison using the same result file.
+For diagrams, give each stage a readable label, keep the mobile reading
 order and provide a text equivalent. Update generated workflow and judgment
 figures in [the renderer](docs/visuals/src/render.py). The tensor atlas maintains
 its own [print and screen palettes](docs/tensor-analysis/src/themes.json).

@@ -26,6 +26,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(target).pipe(res);
 });
 const report = { pages: [], layouts: [], interactions: [], failures: [], externalRequests: [] };
+const widths = [1440, 768, 390];
 function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
 (async () => {
   let browser;
@@ -70,6 +71,102 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       await page.waitForFunction(m =>
         document.querySelector('link[rel="icon"]').href.includes(m === 'slate' ? 'mark-dark.svg' : 'mark-light.svg'), mode);
     }
+    // 用归档数据独立核对两个首页的题数、分母和差值。Check both previews against the archived runs.
+    const models = JSON.parse(fs.readFileSync(
+      path.join(site, 'assets/recipes/banking77_jevlike/results.json'), 'utf8'
+    )).models;
+    async function checkHome(lang, lab) {
+      const study = page.locator('[data-paired-results]');
+      const variants = ['original', 'reordered', 'new_distractors', 'expanded', 'paraphrased', 'criteria_swapped'];
+      const radios = study.locator('input[name="home-variant"]');
+      const lead = page.locator('.home-hero.demo-first .paired-lead [data-paired-results]');
+      const label = lang + (lab ? ' lab' : ' home');
+      ensure(await lead.count() === Number(lab), label + ' paired comparison placement');
+      ensure(await study.isVisible() && await radios.count() === variants.length &&
+        await radios.nth(4).isChecked(), label + ' default paraphrase chart');
+      for (const i of [4, 0, 1, 2, 3, 5]) {
+        if (i !== 4) await radios.nth(i).press('Space');
+        const rows = await study.locator('.paired-row').evaluateAll(nodes =>
+          nodes.map(row => Array.from(row.children, cell => cell.textContent.trim())));
+        ensure(rows.length === 3 && ['tev1', 'jevforge', 'kev'].every((name, j) => {
+          const { messages, variants: results } = models[name];
+          const count = results[variants[i]].correct;
+          const delta = count - results.original.correct;
+          return rows[j][0].toLowerCase() === name && rows[j][2] === count + ' / ' + messages &&
+            rows[j][3] === (delta > 0 ? '+' : '') + delta;
+        }), label + ' counts and deltas for ' + variants[i]);
+      }
+    }
+    // 保持候选身份，逐步改变候选集、顺序、读出和温度。Follow one queue through all four readouts.
+    async function checkReadouts(lang) {
+      const lab = page.locator('.systemone-lab');
+      const security = lab.locator('[data-option="security"]');
+      async function verify(scores, tau = 1) {
+        const expected = 100 / scores.reduce((sum, z) => sum + Math.exp((z - scores[0]) / tau), 0);
+        const mode = await lab.locator('input[name="so-mode"]:checked').inputValue();
+        const order = await lab.locator('[data-option]').evaluateAll(rows => rows.map(r => r.dataset.option));
+        const matrix = await lab.locator('[data-score]').evaluateAll(rows => rows.map(r => [
+          r.dataset.score, ...Array.from(r.querySelectorAll('[role="cell"]'), c => c.textContent)
+        ]));
+        // 逐行检查可见性，换位后仍按身份对齐。Check each mask row by identity after a swap.
+        const mask = order.map((id, i) => [id, ...order.map((_, j) =>
+          (mode === 'pairs' ? i === j : mode !== 'list' || j <= i) ? '1' : '0'
+        )]);
+        ensure(JSON.stringify(matrix) === JSON.stringify(mask), lang + ' visibility for ' + mode);
+        const weights = scores.map(z => Math.exp((z - Math.max(...scores)) / tau).toFixed(3));
+        const terms = order.map(id => weights[['security', 'payments', 'cards'].indexOf(id)]);
+        const expression = await lab.locator('[data-so-probability]').textContent();
+        ensure(expression.endsWith(weights[0] + ' / (' + terms.join(' + ') + ') ≈ ' + expected.toFixed(1) + '%'),
+          lang + ' weight order and normalization for ' + mode);
+        ensure(await lab.locator('[data-option]').count() === scores.length &&
+          Number(await security.locator('[data-logit]').textContent()) === scores[0] &&
+          await security.locator('[data-p]').textContent() === expected.toFixed(1) + '%',
+          lang + ' Security score and probability for ' + mode + ', K=' + scores.length + ', T=' + tau);
+      }
+      ensure(await lab.isVisible(), lang + ' readout lab visible');
+      await verify([2, 1]);
+      await lab.locator('#so-add').press('Space');
+      await verify([2, 1, 0.5]);
+      await lab.locator('#so-swap').press('Space');
+      ensure(await lab.locator('[data-option]').first().getAttribute('data-option') === 'payments',
+        lang + ' candidate order changes');
+      await verify([2, 1, 0.5]);
+      await lab.locator('input[value="list"]').press('Space');
+      await verify([2.25, 1, 1.25]);
+      await lab.locator('input[value="token"]').press('Space');
+      await verify([2, 1.875, 0.5]);
+      await lab.locator('input[value="pointer"]').press('Space');
+      await verify([3.5, 1.75, 0.875]);
+      await lab.locator('#so-temperature').press('End');
+      await verify([3.5, 1.75, 0.875], 2);
+      const projects = page.locator('.so-index li:visible a');
+      const total = await projects.count();
+      await page.locator('#so-filter').selectOption('pointer');
+      ensure((await projects.allTextContents()).sort().join(',') === 'JevAny,Kev',
+        lang + ' pointer implementations');
+      await page.locator('#so-filter').selectOption('all');
+      ensure(total > 2 && await projects.count() === total, lang + ' clear project filter');
+    }
+    // 先组合三项筛选，再检查空态与浏览器的原生重置。Combine filters, test empty state and native reset.
+    async function checkRecipes(lang) {
+      const index = page.locator('[data-recipe-index]');
+      const visible = index.locator('[data-recipe]:visible');
+      const task = index.locator('select[name="task"]');
+      ensure(await visible.count() === 12, lang + ' twelve training recipes');
+      await task.selectOption('choice');
+      await index.locator('select[name="readout"]').selectOption('pointer');
+      await index.locator('select[name="evidence"]').selectOption('paired');
+      ensure(await visible.count() === 1 && await visible.locator('a[download][href$="/kev.yaml"]').count() === 1,
+        lang + ' only the paired Kev recipe matches');
+      await task.selectOption('noul');
+      ensure(await visible.count() === 0 &&
+        await index.locator('output').evaluate(el => el.textContent === el.dataset.empty && !!el.textContent),
+        lang + ' empty state for noul with pointer');
+      await index.locator('button[type="reset"]').click();
+      await visible.first().waitFor();
+      ensure(await visible.count() === 12 && await index.locator('select').evaluateAll(
+        fields => fields.every(field => field.value === '')), lang + ' reset restores all recipes');
+    }
     await page.emulateMedia({colorScheme: 'dark'});
     await go(prefix + 'en/cookbook/');
     await page.waitForFunction(() => document.body.dataset.mdColorScheme === 'slate');
@@ -100,11 +197,19 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       const answers = page.locator('.specimen-decisions dd');
       ensure(await answers.count() === 2 && await answers.first().isVisible() &&
         await answers.last().isVisible(), lang + ' both routing decisions are visible');
+      await checkHome(lang, false);
+      await go(root + '?view=lab');
+      await checkHome(lang, true);
       await page.locator('.md-content a[href*="/jevlike/tev1/#"]').click();
       await page.waitForURL(url => url.pathname === root + 'jevlike/tev1/' && Boolean(url.hash));
       ensure(await page.evaluate(() => Boolean(location.hash &&
         document.getElementById(decodeURIComponent(location.hash.slice(1))))),
         lang + ' Tev1 home link opens the item-level comparison');
+
+      await go(root + 'jevlike/#readout-lab');
+      await checkReadouts(lang);
+      await go(root + 'cookbook/');
+      await checkRecipes(lang);
 
       await go(root + 'tensor-analysis/readout-comparison/#candidate-edit');
       const experiment = page.locator('.candidate-edit');
@@ -132,6 +237,9 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
         lang + ' changing B affects choice A but leaves the independent label fixed');
     }
     report.interactions.push('Three direct section links and interactive score example in both languages');
+    report.interactions.push('Both home views match six archived variants and three readouts in each language');
+    report.interactions.push('Four teaching readouts, reordered options, temperature and community filter');
+    report.interactions.push('Cookbook combined filters, empty results and reset for twelve recipes');
     report.interactions.push('Visible support decisions, Tev1 comparison anchor and keyboard readout selection in both languages');
     for (const route of Object.keys(mapping)) {
       if(['themes','candidate'].includes(args.mode)) continue;
@@ -156,10 +264,11 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       for (const [lang, partner] of Object.entries(mapping[route])) ensure(facts.language.some(n=>n.lang===lang&&n.path===partner),route+' missing static language partner '+lang);
       report.pages.push({route,...facts});
     }
-    const slugs=['','cookbook/','tensor-analysis/introduction/','tensor-analysis/','tensor-analysis/answer-token/','tensor-analysis/scalar-heads/','tensor-analysis/training-calibration/','tensor-analysis/readout-comparison/','tensor-analysis/notation/','tensor-analysis/walkthrough/'];
-    if(args.mode==='candidate') slugs.splice(0,slugs.length,'','cookbook/','cookbook/first-model/','tensor-analysis/introduction/','tensor-analysis/architectures/','tensor-analysis/architectures-token/','tensor-analysis/architectures-structured/','tensor-analysis/architectures-encoders/','reproductions/tev1/');
+    const slugs = ['', '?view=lab', 'jevlike/', 'metiscraft/', 'cookbook/', 'tensor-analysis/introduction/'];
+    if(args.mode==='candidate') slugs.push('cookbook/first-model/','tensor-analysis/architectures/','tensor-analysis/architectures-token/','tensor-analysis/architectures-structured/','tensor-analysis/architectures-encoders/','reproductions/tev1/');
+    else slugs.push('tensor-analysis/','tensor-analysis/answer-token/','tensor-analysis/scalar-heads/','tensor-analysis/training-calibration/','tensor-analysis/readout-comparison/','tensor-analysis/notation/','tensor-analysis/walkthrough/');
     if(!['interactions','themes'].includes(args.mode)) {
-    for (const lang of ['en','zh']) for (const width of [1440,390]) for (const mode of ['default','slate']) {
+    for (const lang of ['en','zh']) for (const width of widths) for (const mode of ['default','slate']) {
       await page.setViewportSize({width,height:1080});
       for (const slug of slugs) {
         const route=prefix+lang+'/'+slug;
@@ -168,7 +277,7 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
         const facts=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,images:[...document.querySelectorAll('.md-content img')].every(n=>n.complete&&n.naturalWidth),mathErrors:document.querySelectorAll('.math-render-error').length,logo:document.querySelector('.md-logo img')?.src,favicon:document.querySelector('link[rel="icon"]').href}));
         ensure(facts.scroll<=width+1,route+' horizontal overflow '+width+' '+mode+': '+facts.scroll);
         ensure(facts.images&&!facts.mathErrors,route+' layout image/math failure');
-        const file=lang+'-'+(slug.replaceAll('/','-')||'home')+'-'+width+'-'+mode+'.png';
+        const file=lang+'-'+(slug==='?view=lab'?'home-lab':slug.replaceAll('/','-')||'home')+'-'+width+'-'+mode+'.png';
         await page.screenshot({path:path.join(output,file)});
         report.layouts.push({route,width,mode,file,...facts});
       }
@@ -177,7 +286,7 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
     // A stale manual preference must never override the page's actual theme.
     await go(prefix + 'en/cookbook/');
     await page.evaluate(()=>localStorage.setItem('metiscraft.metis-outfit','gown'));
-    for(const lang of ['en','zh']) for(const width of [1440,390]) {
+    for(const lang of ['en','zh']) for(const width of widths) {
       await page.setViewportSize({width,height:1080});
       for(const slug of (args.mode==='candidate'?['','first-model/']:['','decision/','first-model/','own-task/'])) {
         const route=prefix+lang+'/cookbook/'+slug;
@@ -222,7 +331,7 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
     await page.reload({waitUntil:'load'});
     await page.waitForFunction(()=>document.querySelector('[data-metis-theme]')?.dataset.metisTheme==='dark');
     ensure((await page.locator('img[data-metis-portrait]').getAttribute('src')).endsWith('metis-guide-night.webp'),'Theme-only portrait after reload');
-    report.interactions.push('Theme-only portraits ignore old manual preference and preserve size across 32 layouts');
+    report.interactions.push('Theme-only portraits preserve size at ' + widths.join(', ') + 'px');
     await page.setViewportSize({width:1440,height:1080});
     await go(prefix + 'en/tensor-analysis/scalar-heads/');await theme('default');
     const figure=page.locator('.md-content img[data-figure-ready]').first();

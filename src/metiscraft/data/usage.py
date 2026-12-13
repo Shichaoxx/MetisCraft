@@ -5,11 +5,12 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 from itertools import chain
+from pathlib import Path
 from typing import Any
 
-from metiscraft.config import Recipe
+from metiscraft.config import Recipe, require_path
 from metiscraft.data.contract import content_hash
-from metiscraft.data.store import ROLES, DatasetVersion, read_jsonl
+from metiscraft.data.store import ROLES, DatasetVersion, purpose_files, read_jsonl, resolve_version
 
 EVALUATION_ROLES = frozenset({"dev", "test", "eval_only"})
 
@@ -44,7 +45,7 @@ def validate_split_isolation(roles: Mapping[str, Iterable[Mapping[str, Any]]]) -
             if role in EVALUATION_ROLES and other in EVALUATION_ROLES:
                 continue
             for kind, values in keys.items():
-                if values & other_keys[kind]:
+                if not values.isdisjoint(other_keys[kind]):
                     raise ValueError(
                         f"data leakage: {other} and {role} share {kind}; "
                         "keep training, calibration and evaluation inputs/groups separate"
@@ -77,12 +78,14 @@ def validate_usage(recipe: Recipe, dv: DatasetVersion) -> None:
 
     meta_splits = dv.meta().get("splits", {})
     rows_by_role = {}
+    paths_by_role = {}
     files: dict[tuple[int, int], str] = {}
     for role in ROLES:
         path = dv.split_path(role)
         if not path.is_file():
             continue
         relative = path.relative_to(dv.root).as_posix()
+        paths_by_role[role] = relative
         if meta_splits.get(role, {}).get("file") != relative:
             raise ValueError(f"{role}: dataset.yaml must declare {relative}")
         stat = path.stat()
@@ -96,23 +99,21 @@ def validate_usage(recipe: Recipe, dv: DatasetVersion) -> None:
             raise ValueError(f"{role}: required split is empty")
         rows_by_role[role] = chain([first], rows) if first is not None else ()
 
-    expected = {
-        "algorithm_input.json": {
-            dv.split_path(role).relative_to(dv.root).as_posix()
-            for role in rows_by_role
-            if role not in {"test", "eval_only"}
-        },
-        "eval_only.json": {
-            dv.split_path(role).relative_to(dv.root).as_posix()
-            for role in rows_by_role
-            if role in {"test", "eval_only"}
-        },
-    }
-    for name, paths in expected.items():
+    for name, paths in purpose_files(paths_by_role).items():
         manifest = dv.manifests_dir / name
         if not manifest.is_file():
             raise ValueError(f"missing dataset purpose manifest: {name}")
         declared = json.loads(manifest.read_text(encoding="utf-8")).get("files")
-        if not isinstance(declared, list) or set(declared) != paths:
+        if not isinstance(declared, list) or set(declared) != set(paths):
             raise ValueError(f"{name}: file declarations do not match dataset split roles")
     validate_split_isolation(rows_by_role)
+
+
+def validated_inputs(recipe: Recipe) -> tuple[DatasetVersion, Path]:
+    """预检和训练共用已解析路径与校验。Validate the same inputs for preflight and training."""
+    data = require_path(recipe.paths, "data_root")
+    runs = require_path(recipe.paths, "runs_root")
+    dv = resolve_version(data, recipe.data.dataset, recipe.data.version)
+    dv.verify()
+    validate_usage(recipe, dv)
+    return dv, runs

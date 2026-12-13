@@ -60,6 +60,27 @@
     });
     nav.dataset.metisNavigation = 'ready';
   }
+  // 译文标题不同，优先匹配稳定锚点，再按章内比例恢复位置。
+  // Match shared anchors first, otherwise keep the relative position in the chapter.
+  function readingPosition(restore) {
+    const titles = [...document.querySelectorAll(".md-content h2[id]")];
+    if (!titles.length) return;
+    const top = (el) => el ? el.getBoundingClientRect().top + scrollY : document.body.scrollHeight;
+    if (restore) {
+      const i = titles.findIndex(h => h.id === restore.id);
+      const index = i >= 0 ? i : restore.index;
+      if (titles[index]) {
+        const start = top(titles[index]);
+        window.scrollTo(0, start + restore.offset * (top(titles[index + 1]) - start) - 90);
+      } else window.scrollTo(0, document.body.scrollHeight * restore.fraction);
+      return;
+    }
+    const index = titles.filter(h => top(h) <= scrollY + 90).length - 1;
+    if (index < 0) return;
+    const start = top(titles[index]);
+    return {index, id: titles[index].id, fraction: scrollY / document.body.scrollHeight,
+      offset: Math.min(1, (scrollY + 90 - start) / Math.max(1, top(titles[index + 1]) - start))};
+  }
   function hydrate() {
     syncAppearance();
     syncNavigation();
@@ -72,9 +93,26 @@
           // The policy already resolves the exact paired page. Native navigation
           // avoids Zensical interpreting this page URL as a language-site root.
           anchor.setAttribute("target", "_self");
+          anchor.onclick = (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            try {
+              sessionStorage.setItem("metis-reading", JSON.stringify({
+                path: links[lang], at: Date.now(), position: readingPosition()
+              }));
+            } catch { /* 隐私模式下正常跳转。Navigation still works without storage. */ }
+          };
         }
       });
     }
+    try {
+      const state = JSON.parse(sessionStorage.getItem("metis-reading"));
+      sessionStorage.removeItem("metis-reading");
+      if (state?.path === location.pathname && state.position && !location.hash && Date.now() - state.at < 30000) {
+        const restore = () => requestAnimationFrame(() => readingPosition(state.position));
+        if (document.readyState === "complete") restore();
+        else window.addEventListener("load", restore, {once: true});
+      }
+    } catch { /* 忽略过期记录。Ignore invalid saved state. */ }
     if (window.renderMetisMath) window.renderMetisMath();
     document.querySelectorAll(".md-typeset img[src$='.svg'], .md-typeset img[src*='/tensor-analysis/']").forEach(function (img) {
       if (img.dataset.figureReady) return;
