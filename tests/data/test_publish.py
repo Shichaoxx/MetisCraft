@@ -126,3 +126,29 @@ def test_duplicate_checksums_are_rejected(target):
     sums.write_text(sums.read_text() * 2)
     with pytest.raises(IntegrityError, match="duplicate entry"):
         target.verify()
+
+
+def test_iter_rows_supports_lazy_limits_and_matches_load(target):
+    publish(target, None, "first")
+    assert list(target.iter_rows("train")) == target.load("train")
+    rows = target.iter_rows("train")
+    with target.split_path("train").open("a") as stream:
+        stream.write("invalid\n")
+    assert next(rows) == {"source": "first"}
+    with pytest.raises(json.JSONDecodeError):
+        next(rows)
+    assert list(target.iter_rows("train", limit=1)) == [{"source": "first"}]
+    with pytest.raises(FileNotFoundError, match="tickets@v1 has no dev split"):
+        target.iter_rows("dev")
+
+
+def test_inventory_refuses_special_files(tmp_path):
+    import os
+
+    from metiscraft.data.store import list_files
+
+    if not hasattr(os, "mkfifo"):
+        pytest.skip("named pipes are unavailable")
+    os.mkfifo(tmp_path / "pipe")
+    with pytest.raises(IntegrityError, match="regular files"):
+        list_files(tmp_path)

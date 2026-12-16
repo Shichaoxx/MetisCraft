@@ -39,7 +39,9 @@
 
 按问题选择配方。打开实验名查看数据来源、训练命令、结果与限制，或下载对应的 YAML。8 组实验共 12 份训练配方，示范和对照运行使用不同的训练条件。
 
-<div data-recipe-index="">
+[只看候选变化实验](?evidence=paired#recipes) · [逐类查看误判](../serving.md#report) · [比较四种读出](../jevlike/index.md#readout-lab)
+
+<div id="recipes" data-recipe-index="">
 <form hidden="hidden" aria-label="筛选训练配方">
   <label>判断类型<select name="task">
     <option value="">全部</option>

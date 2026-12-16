@@ -68,6 +68,7 @@ Put the message in `state` and turn each question into a Record with a stable ID
       <code data-so-probability></code>
     </div>
   </div>
+  <p class="so-next"><a data-so-recipes href="../cookbook/index.md#recipes">See matching recipes →</a>　<a href="../metiscraft/index.md#commands">Check a local recipe</a></p>
 </div>
 
 With scalar pairs at temperature 1, Security scores 2 throughout. Adding Cards increases the denominator from 1.368 to 1.591, bringing Security **from 73.1% to 62.9%**. Switch to scalar list and swap the first two options. Security can now see Payments and its score rises to 2.25. Change just the temperature. Which column changes?

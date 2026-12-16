@@ -52,21 +52,15 @@ class DecisionModel(nn.Module):
         super().__init__()
         self.backbone = backbone
         self.readout = readout
-        head_args = (hidden_size, readout.head.hidden, readout.head.dropout)
-        self.head: ScalarHead | PointerHead | None
-        if readout.kind == "pointer":
-            self.head = PointerHead(*head_args)
-        elif readout.kind == "candidate_scalar":
-            self.head = ScalarHead(*head_args)
-        else:
-            self.head = None
-        if self.head is not None:
+        self.head: ScalarHead | PointerHead | None = None
+        if readout.kind != "answer_token":
+            head = PointerHead if readout.kind == "pointer" else ScalarHead
+            self.head = head(hidden_size, readout.head.hidden, readout.head.dropout)
             # 跳过未使用的独立词表头，保留与主干共享的权重。
             # Skip the unused untied LM head and keep weights shared with the decoder.
-            decoder_params = {id(p) for p in backbone.get_decoder().parameters()}
-            for param in backbone.get_output_embeddings().parameters():
-                if id(param) not in decoder_params:
-                    param.requires_grad_(False)
+            output = set(backbone.get_output_embeddings().parameters())
+            for param in output.difference(backbone.get_decoder().parameters()):
+                param.requires_grad_(False)
 
     def hidden(self, input_ids, attention_mask, position_ids) -> torch.Tensor:
         decoder = self.backbone.get_decoder()
@@ -82,9 +76,9 @@ class DecisionModel(nn.Module):
         """
         h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
         if self.readout.kind == "answer_token":
-            if "answer_ids" in batch:
-                return self.backbone.get_output_embeddings()(h[:, -2:]).float()  # [B, 2, V]
             head = self.backbone.get_output_embeddings()
+            if "answer_ids" in batch:
+                return head(h[:, -2:]).float()  # [B, 2, V]
             codes = batch["codes"]
             # 标准线性头仅投影候选行，保留训练、量化及定制头的原始计算。
             # Project selected rows only for plain linear inference without adapters or hooks.
@@ -99,13 +93,14 @@ class DecisionModel(nn.Module):
                 and head.weight.is_floating_point()
                 and head.weight.is_contiguous()
                 and not hasattr(head, "_hf_hook")
+                and "forward" not in vars(head)
                 and codes.numel() <= 1024
             ):
                 weights = head.weight.index_select(0, codes.flatten()).view(*codes.shape, -1)
                 z = torch.bmm(weights, h[:, -1, :, None]).squeeze(-1).float()
             else:
                 z = head(h[:, -1]).float().gather(1, codes)
-            if z.size(1) > 1:
+            if z.size(1) > 1 and ("kinds" not in batch or "noul" in batch["kinds"]):
                 z[:, 0] = torch.where(batch["noul_rows"], z[:, 0] - z[:, 1], z[:, 0])
             return z[:, : batch["mask"].size(1)]
         if self.readout.layout == "pairs" and "pair_row" in batch:

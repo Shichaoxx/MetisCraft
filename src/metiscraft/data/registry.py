@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from importlib import resources
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
 
-from metiscraft.data.store import ROLES
+from metiscraft.data.contract import _Strict
+from metiscraft.data.store import ROLES, SplitRole
 
 SPLIT_KEYS = ("train", "val", *ROLES[1:])
 
 
-class DatasetEntry(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class DatasetEntry(_Strict):
     name: str
     tier: Literal["must", "optional", "eval_only"]
     hf: str | None = None
@@ -28,7 +27,7 @@ class DatasetEntry(BaseModel):
     converter: str | None = None
     license: str
     terms: list[str] = Field(default_factory=list)
-    splits: dict[str, str] = Field(default_factory=dict)
+    splits: dict[Literal[SplitRole, "val"], str] = Field(default_factory=dict)
     lineage: dict[str, Any] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     carve_fraction: float = 0.05
@@ -57,22 +56,15 @@ class DatasetEntry(BaseModel):
         return [self.judgment] if isinstance(self.judgment, str) else list(self.judgment)
 
 
-@lru_cache(maxsize=1)
+@cache
 def load_registry() -> dict[str, DatasetEntry]:
     text = resources.files("metiscraft.data").joinpath("registry.yaml").read_text("utf-8")
     raw = yaml.safe_load(text)["datasets"]
-    entries = {}
-    for name, body in raw.items():
-        unknown = set(body.get("splits", {})) - set(SPLIT_KEYS)
-        if unknown:
-            raise ValueError(f"registry entry {name}: unknown split keys {sorted(unknown)}")
-        entries[name] = DatasetEntry(name=name, **body)
-    return entries
+    return {name: DatasetEntry(name=name, **body) for name, body in raw.items()}
 
 
 def get_entry(name: str) -> DatasetEntry:
     registry = load_registry()
-    try:
-        return registry[name]
-    except KeyError:
-        raise KeyError(f"unknown dataset {name!r}; known: {', '.join(sorted(registry))}") from None
+    if name not in registry:
+        raise KeyError(f"unknown dataset {name!r}; known: {', '.join(sorted(registry))}")
+    return registry[name]

@@ -68,6 +68,7 @@
       <code data-so-probability></code>
     </div>
   </div>
+  <p class="so-next"><a data-so-recipes href="../cookbook/index.md#recipes">查看匹配的配方 →</a>　<a href="../metiscraft/index.md#commands">检查本地配方</a></p>
 </div>
 
 独立候选、温度为 1 时，安全始终得 2 分。加入卡务后，分母从 1.368 增至 1.591，安全的概率从 **73.1% 降到 62.9%**。切换到列表标量，再对调前两项。支付排在安全前面时，安全也能读到支付，分数变成了 2.25。单独调节温度，看看哪一列会变。

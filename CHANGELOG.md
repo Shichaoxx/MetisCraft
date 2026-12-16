@@ -2,13 +2,11 @@
 
 ## 0.2.0rc1 — Metis V2 preview, unreleased
 
-- Check a recipe, sealed inputs and local base identity before a run with
-  `metiscraft config check recipe.yaml`.
-- Stream mixed JSONL batches in order, preserve previous output on failure and
-  count non-padding input tokens across all sequences in a request.
-- Reuse prompt fragments and skip unused targets and vocabulary projections at inference.
-- Explore SystemOne readouts, the MetisCraft manual and the bilingual recipe catalog.
-  The installation instructions still target the published 0.1.0 release.
+- Export a recipe schema for editors with `metiscraft config schema`. Use `config check` to verify sealed data and the local base.
+- Stream local imports from staged snapshots. Set `--batch-size` for prediction and evaluation or pass an iterator to `Predictor.iter_records`. Failed writes preserve previous output.
+- Run `metiscraft report` on saved evaluation rows for per-class metrics and frequent confusions. Existing `metrics.json` consumers remain compatible.
+- Share file verification across datasets and bases. Reuse static options and answer codes, skip unused targets and vocabulary projections, and count non-padding tokens in every request sequence.
+- The Metis homepage opens with a recorded support decision and links to SystemOne, MetisCraft and Cookbook. Jump from a readout to matching recipes or copy commands from the manual. Installation still points to 0.1.0.
 
 ## 0.1.0 — 2026-11-25
 

@@ -49,11 +49,9 @@ def question_from_jev(name: str, spec: dict[str, Any]) -> Question:
     # 等级使用位置作编号，单选保留上游选项名。Use positions for scores and names for choices.
     items = criteria.items() if kind == "choice" else enumerate(criteria)
     options = [Option(id=str(k), text=None if v in (None, "") else as_text(v)) for k, v in items]
-    return (
-        Question(type=kind, options=options)
-        if kind == "choice"
-        else Question(type=kind, levels=options)
-    )
+    if kind == "choice":
+        return Question(type=kind, options=options)
+    return Question(type=kind, levels=options)
 
 
 def parse_request(request: dict[str, Any]) -> tuple[Any, dict[str, Question], dict[str, str]]:
@@ -99,16 +97,14 @@ def supervision_from_gold(question: Question, gold: dict[str, Any]) -> Supervisi
             raise JevFormatError(f"{kind} gold needs a label or probabilities")
         if kind == "choice":
             label = None if label is None else str(label)
-        else:
-            kind = "score"
-            if has_label:
-                error = "score gold label must be an integer level index"
-                if isinstance(label, bool) or not isinstance(label, (int, str)):
-                    raise JevFormatError(error)
-                try:
-                    label = int(label)
-                except ValueError as exc:
-                    raise JevFormatError(error) from exc
+        elif has_label:
+            error = "score gold label must be an integer level index"
+            if isinstance(label, bool) or not isinstance(label, (int, str)):
+                raise JevFormatError(error)
+            try:
+                label = int(label)
+            except ValueError as exc:
+                raise JevFormatError(error) from exc
     return Supervision(has_hard_label=has_label, kind=kind, labels=label, soft=soft)
 
 
@@ -131,13 +127,11 @@ def records_from_questions(
     records = []
     for name in sorted(questions):
         question = questions[name]
-        supervision = None
-        if gold is not None and name in gold:
-            supervision = supervision_from_gold(question, gold[name])
+        supervision = supervision_from_gold(question, gold[name]) if gold and name in gold else None
         prov = None
         if provenance is not None:
             extra = {**provenance.get("extra", {}), "question_name": name}
-            prov = contract.Provenance(**{**provenance, "input_hash": input_hash, "extra": extra})
+            prov = {**provenance, "input_hash": input_hash, "extra": extra}
         records.append(
             Record(
                 id=f"{request_id}:{name}",

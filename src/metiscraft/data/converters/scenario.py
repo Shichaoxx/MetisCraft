@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from metiscraft.data.contract import Record
 from metiscraft.data.converters import Converter, ConverterContext, register
 from metiscraft.data.converters.common import parquet_rows, provenance, split_labels
 from metiscraft.data.jev import parse_questions, records_from_questions
@@ -70,14 +71,13 @@ class LabelMapping(Converter):
             questions[qname] = jev
         return names, parse_questions(questions), rules
 
-    def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+    def iter_records(self, ctx: ConverterContext, split: str) -> Iterator[Record]:
         names, questions, rules = self._plan(ctx)
         task, p = ctx.entry.name, ctx.entry.params
         for i, row in enumerate(parquet_rows(ctx, split)):
             source = names[row[p["label_field"]]]
             gold = {name: {"label": rule[source]} for name, rule in rules.items()}
             base = provenance(ctx, self, split, i, "", extra={"source_label": source})
-            for record in records_from_questions(
+            yield from records_from_questions(
                 row[p["text_field"]], *questions, task, f"{task}:{split}:{i}", gold, base
-            ):
-                yield record.model_dump(mode="json", exclude_none=True)
+            )

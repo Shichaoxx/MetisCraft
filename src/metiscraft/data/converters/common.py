@@ -20,8 +20,7 @@ def parquet_dir(ctx: ConverterContext) -> Path:
     """The raw directory holding the configured parquet shards, taken from ``files``."""
     for pattern in ctx.entry.files:
         if pattern.endswith(".parquet"):
-            parent = Path(pattern).parent
-            return ctx.raw_dir / parent
+            return ctx.raw_dir / Path(pattern).parent
     raise ValueError(f"{ctx.entry.name}: no parquet pattern in files")
 
 
@@ -65,8 +64,8 @@ def _find_class_label(spec: Any) -> list[str] | None:
         if "class_label" in spec:
             names = spec["class_label"]["names"]
             if isinstance(names, dict):
-                return [str(names[k]) for k in sorted(names, key=lambda k: int(k))]
-            return [str(n) for n in names]
+                names = [names[k] for k in sorted(names, key=int)]
+            return list(map(str, names))
         for value in spec.values():
             found = _find_class_label(value)
             if found is not None:
@@ -76,8 +75,7 @@ def _find_class_label(spec: Any) -> list[str] | None:
 
 def class_names(card: dict[str, Any], feature: str, config: str | None = None) -> list[str]:
     info = card.get("dataset_info")
-    blocks = info if isinstance(info, list) else [info]
-    for block in blocks:
+    for block in info if isinstance(info, list) else [info]:
         if not isinstance(block, dict):
             continue
         if config is not None and block.get("config_name") not in (config, None):
@@ -95,7 +93,10 @@ def humanize(label: str) -> str:
 
 
 def split_labels(ctx: ConverterContext, feature: str) -> list[str]:
-    return class_names(read_card(ctx.raw_dir), feature, ctx.entry.config)
+    # 同一个数据版本只需解析一次标签顺序。Reuse card labels across splits of this conversion.
+    if feature not in ctx._labels:
+        ctx._labels[feature] = class_names(read_card(ctx.raw_dir), feature, ctx.entry.config)
+    return ctx._labels[feature].copy()
 
 
 def sourced_record(ctx, row, state, question, supervision, origin, **group_fields) -> Record:

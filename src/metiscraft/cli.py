@@ -5,8 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
-from itertools import groupby, islice
+from collections.abc import Iterable, Sequence
+from itertools import groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,10 +14,7 @@ from metiscraft import __version__
 
 
 def _positive_int(value: str) -> int:
-    try:
-        result = int(value)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("expected a positive integer") from exc
+    result = int(value)
     if result <= 0:
         raise argparse.ArgumentTypeError("expected a positive integer")
     return result
@@ -30,7 +27,11 @@ def _cmd_init(args: argparse.Namespace) -> None:
 
 
 def _cmd_recipe(args: argparse.Namespace) -> None:
-    from metiscraft.config import load_recipe, resolve_paths
+    from metiscraft.config import Recipe, load_recipe, resolve_paths
+
+    if args.command == "config" and args.config_command == "schema":
+        print(json.dumps(Recipe.model_json_schema(), indent=2))
+        return
 
     recipe = load_recipe(args.recipe, args.overrides)
     if args.command == "train":
@@ -60,21 +61,10 @@ def _cmd_recipe(args: argparse.Namespace) -> None:
     print(f"# resolved_config_sha256 {recipe.sha256()}", file=sys.stderr)
 
 
-def _data_root(args: argparse.Namespace):
-    from metiscraft.config import Paths, require_path, resolve_paths
-
-    return require_path(resolve_paths(Paths(data_root=args.data_root)), "data_root")
-
-
-def _cmd_data_list(args: argparse.Namespace) -> None:
+def _cmd_data_list(root: Path | None) -> None:
     from metiscraft.data.registry import load_registry
     from metiscraft.data.store import list_versions
 
-    root = None
-    try:
-        root = _data_root(args)
-    except ValueError:
-        pass
     print(f"{'name':24} {'tier':9} {'judgment':24} {'converter':16} prepared")
     for name, entry in load_registry().items():
         prepared = ", ".join(v.version for v in list_versions(root, name)) if root else "-"
@@ -84,9 +74,13 @@ def _cmd_data_list(args: argparse.Namespace) -> None:
 
 
 def _cmd_data(args: argparse.Namespace) -> None:
+    from metiscraft.config import Paths, require_path, resolve_paths
     from metiscraft.data.store import resolve_version
 
-    command, root = args.data_command, _data_root(args)
+    paths = resolve_paths(Paths(data_root=args.data_root))
+    if args.data_command == "list":
+        return _cmd_data_list(paths.data_root)
+    command, root = args.data_command, require_path(paths, "data_root")
     if command == "prepare":
         from metiscraft.data.prepare import prepare_dataset
 
@@ -100,7 +94,7 @@ def _cmd_data(args: argparse.Namespace) -> None:
         if command == "verify":
             print(f"{dv.name}@{dv.version}: {dv.verify()} files verified")
         else:
-            for row in dv.load(args.split, limit=args.n):
+            for row in dv.iter_rows(args.split, limit=args.n):
                 print(json.dumps(row, ensure_ascii=False, indent=2))
         return
     print(f"{dv.name}@{dv.version} ready at {dv.root}")
@@ -109,72 +103,95 @@ def _cmd_data(args: argparse.Namespace) -> None:
             print(f"  {role:10} {info['rows']:>8} rows  from {info['from']}")
 
 
-def _cmd_eval(args: argparse.Namespace) -> None:
-    from metiscraft.evaluate.report import render_report
-    from metiscraft.pipeline import evaluate_artifact
+def _cmd_report(args: argparse.Namespace) -> None:
+    from metiscraft.data.store import read_jsonl
+    from metiscraft.evaluate.metrics import classification_report
 
-    results = evaluate_artifact(
-        Path(args.artifact),
-        args.dataset,
-        version=args.version,
-        splits=args.split,
-        calibration_dir=Path(args.calibration) if args.calibration else None,
-        max_eval=args.max_eval,
-        allow_legacy_artifact=args.allow_legacy_artifact,
-        base_path=args.base_path,
-    )
-    header = {"task": f"{args.dataset} evaluated with {args.artifact}"}
-    print(render_report(header, results))
-    if args.output:
-        Path(args.output).write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    if args.output and args.output.resolve() == args.input.resolve():
+        raise ValueError("report output must differ from its input")
+    report = classification_report(read_jsonl(args.input))
+    _write_json(args.output, report)
 
 
 def _cmd_inference(args: argparse.Namespace) -> None:
     from metiscraft.config import load_yaml
     from metiscraft.serve.predictor import Predictor
 
-    predictor = Predictor.load(
-        args.artifact,
+    options = dict(
         calibration_dir=args.calibration,
         base_path=args.base_path,
         allow_legacy_artifact=args.allow_legacy_artifact,
-        task_map=load_yaml(args.task_map) if args.task_map else None,
     )
+    if args.command == "eval":
+        from metiscraft.evaluate.report import render_report
+        from metiscraft.pipeline import evaluate_artifact
+
+        results = evaluate_artifact(
+            args.artifact,
+            args.dataset,
+            version=args.version,
+            splits=args.split,
+            max_eval=args.max_eval,
+            batch_size=args.batch_size or 8,
+            **options,
+        )
+        header = {"task": f"{args.dataset} evaluated with {args.artifact}"}
+        print(render_report(header, results))
+        if args.output:
+            _write_json(args.output, results)
+        return
+
+    task_map = load_yaml(args.task_map) if args.task_map else None
+    predictor = Predictor.load(args.artifact, task_map=task_map, **options)
     if args.command == "predict":
-        predict_jsonl(predictor, args.input, args.output)
+        predict_jsonl(predictor, args.input, args.output, args.batch_size)
     else:
         from metiscraft.serve.server import serve
 
         serve(predictor, host=args.host, port=args.port)
 
 
-def predict_jsonl(predictor, source: Path, output: Path | None) -> None:
+def predict_jsonl(
+    predictor, source: Path, output: Path | None, batch_size: int | None = None
+) -> None:
     from metiscraft.data.store import read_jsonl
+    from metiscraft.evaluate.infer import batches
 
     def results():
-        # 按输入顺序分批，遇到请求时先发完前一批。Flush records before each request.
+        # 保留默认调用签名，显式批量也用于单个请求内的多道题。
+        # Keep default calls compatible and honor explicit limits within each request.
+        opts = {} if batch_size is None else {"batch_size": batch_size}
         for request, rows in groupby(read_jsonl(source), lambda r: "questions" in r):
             if request:
-                yield from map(predictor.answer_request, rows)
+                for row in rows:
+                    yield predictor.answer_request(row, **opts)
             else:
-                while batch := list(islice(rows, 8)):
-                    yield from predictor.predict_records(batch)
+                for batch in batches(rows, opts.get("batch_size", 8)):
+                    yield from predictor.predict_records(batch, **opts)
 
-    lines = (json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n" for row in results())
+    _write_lines(
+        output, (json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n" for row in results())
+    )
+
+
+def _write_json(output: Path | None, value: dict) -> None:
+    _write_lines(output, [json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"])
+
+
+def _write_lines(output: Path | None, lines: Iterable[str]) -> None:
     if output is None:
-        sys.stdout.writelines(lines)
-    else:
-        # 同盘暂存，全部写完再替换。Publish only complete output on the same filesystem.
-        target = output.resolve()
-        with TemporaryDirectory(dir=target.parent) as stage:
-            pending = Path(stage) / "output.jsonl"
-            with pending.open("x", encoding="utf-8") as out:
-                if target.exists():
-                    if not target.is_file():
-                        raise ValueError(f"{target} is not a regular file")
-                    pending.chmod(target.stat().st_mode & 0o777)
-                out.writelines(lines)
-            pending.replace(target)
+        return sys.stdout.writelines(lines)
+    # 同盘暂存，全部写完再替换。Publish only complete output on the same filesystem.
+    target = output.resolve()
+    with TemporaryDirectory(dir=target.parent) as stage:
+        pending = Path(stage) / "output"
+        with pending.open("x", encoding="utf-8") as out:
+            if target.exists():
+                if not target.is_file():
+                    raise ValueError(f"{target} is not a regular file")
+                pending.chmod(target.stat().st_mode & 0o777)
+            out.writelines(lines)
+        pending.replace(target)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -185,84 +202,69 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"metiscraft {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("version", help="print the package version")
-    p.set_defaults(func=lambda _: print(__version__))
+    # 同一命令族共用处理器，子命令只声明自身参数。
+    # Share handlers within command families and declare only their own options.
+    def command(name, help_text, handler, group=sub):
+        child = group.add_parser(name, help=help_text)
+        child.set_defaults(func=handler)
+        return child.add_argument
 
-    p = sub.add_parser("init", help="export a self-contained quickstart from the installed package")
-    p.add_argument("directory", help="new project directory (must not exist)")
-    p.add_argument("--template", choices=["quickstart"], default="quickstart")
-    p.set_defaults(func=_cmd_init)
+    command("version", "print the package version", lambda _: print(__version__))
+    init = command("init", "export a self-contained quickstart", _cmd_init)
+    init("directory", help="new project directory (must not exist)")
+    init("--template", choices=["quickstart"], default="quickstart")
 
-    p = sub.add_parser("config", help="inspect recipes")
-    config_sub = p.add_subparsers(dest="config_command", required=True)
-    for group, cmd, description in (
-        (config_sub, "show", "print the resolved recipe"),
-        (config_sub, "check", "verify local data and base identity without training"),
-        (sub, "train", "train, calibrate and evaluate one recipe"),
+    config = sub.add_parser("config", help="inspect recipes")
+    recipes = config.add_subparsers(dest="config_command", required=True)
+    command("schema", "print the recipe JSON Schema", _cmd_recipe, recipes)
+    for add in (
+        command("show", "print the resolved recipe", _cmd_recipe, recipes),
+        command("check", "verify local data and base without training", _cmd_recipe, recipes),
+        command("train", "train, calibrate and evaluate one recipe", _cmd_recipe),
     ):
-        p = group.add_parser(cmd, help=description)
-        p.add_argument("recipe", help="recipe YAML file")
-        p.add_argument("overrides", nargs="*", help="a.b=value overrides")
-        p.set_defaults(func=_cmd_recipe)
+        add("recipe", help="recipe YAML file")
+        add("overrides", nargs="*", help="a.b=value overrides")
 
-    for cmd, func, help_text in (
-        ("eval", _cmd_eval, "evaluate a sealed artifact on a prepared dataset"),
-        ("predict", _cmd_inference, "answer records or official requests from a JSONL file"),
-        ("serve", _cmd_inference, "serve an artifact over HTTP (POST /v1/systemone)"),
-    ):
-        p = sub.add_parser(cmd, help=help_text)
-        p.set_defaults(func=func)
-        p.add_argument("artifact", help="artifact directory of a run")
-        p.add_argument("--calibration", help="calibration directory (default: the run's)")
-        p.add_argument("--base-path", help="verified base directory after a path migration")
-        p.add_argument(
-            "--allow-legacy-artifact", action="store_true", help="load an unverified /1 base"
-        )
-        if cmd == "eval":
-            p.add_argument("dataset", help="registered dataset name")
-            p.add_argument("--version", help="dataset version (default: the only one)")
-            p.add_argument("--split", nargs="+", default=["dev"], help="splits to evaluate")
-            p.add_argument("--max-eval", type=_positive_int, help="cap rows per split")
-            p.add_argument("--output", help="also write the metrics as JSON here")
-            continue
-        p.add_argument(
-            "--task-map", help="YAML mapping request question names to artifact task IDs"
-        )
-        if cmd == "predict":
-            p.add_argument("input", type=Path, help="JSONL of records or /v1/systemone requests")
-            p.add_argument("--output", type=Path, help="write results here instead of stdout")
-        else:
-            p.add_argument("--host", default="127.0.0.1")
-            p.add_argument("--port", type=int, default=8000)
+    report = command("report", "inspect saved errors by class", _cmd_report)
+    report("input", type=Path, help="eval/<split>.predictions.jsonl")
+    evaluate = command("eval", "evaluate an artifact on prepared data", _cmd_inference)
+    predict = command("predict", "answer records or requests", _cmd_inference)
+    serve = command("serve", "serve HTTP (POST /v1/systemone)", _cmd_inference)
+    for add in (evaluate, predict, serve):
+        add("artifact", type=Path, help="artifact directory of a run")
+        add("--calibration", type=Path, help="calibration directory (default: the run's)")
+        add("--base-path", help="verified base directory after migration")
+        add("--allow-legacy-artifact", action="store_true", help="load an unverified /1 base")
+    for add in (evaluate, predict):
+        add("--batch-size", type=_positive_int, help="questions per batch (default: 8)")
+    for add in (evaluate, predict, report):
+        add("--output", type=Path, help="destination file for JSON or JSONL")
+    for add in (predict, serve):
+        add("--task-map", help="YAML mapping question names to artifact task IDs")
+    evaluate("dataset", help="registered dataset name")
+    evaluate("--split", nargs="+", default=["dev"], help="splits to evaluate")
+    evaluate("--max-eval", type=_positive_int, help="cap rows per split")
+    predict("input", type=Path, help="JSONL of records or /v1/systemone requests")
+    serve("--host", default="127.0.0.1")
+    serve("--port", type=int, default=8000)
 
-    p = sub.add_parser("data", help="registered datasets")
-    data_sub = p.add_subparsers(dest="data_command", required=True)
-    for cmd, help_text in (
-        ("import", "validate and seal local Record JSONL splits"),
-        ("list", "list registered datasets and prepared versions"),
-        ("prepare", "download, convert and write a dataset version"),
-        ("verify", "check a prepared version against its SHA256SUMS"),
-        ("show", "print records from a prepared split"),
-    ):
-        q = data_sub.add_parser(cmd, help=help_text)
-        q.set_defaults(func=_cmd_data_list if cmd == "list" else _cmd_data)
-        q.add_argument("--data-root", help="data root (default: paths.data_root)")
-        if cmd == "import":
-            q.add_argument("manifest", help="local dataset manifest YAML")
-        elif cmd != "list":
-            q.add_argument("name", help="registered dataset name")
-        if cmd == "prepare":
-            q.add_argument(
-                "--max-rows",
-                type=_positive_int,
-                help="cap rows per upstream split (subset version)",
-            )
-        if cmd in ("verify", "show"):
-            q.add_argument("--version", help="dataset version (default: the only one)")
-        if cmd == "show":
-            q.add_argument("--split", default="dev")
-            q.add_argument("-n", type=_positive_int, default=2)
-
+    data = sub.add_parser("data", help="registered datasets")
+    datasets = data.add_subparsers(dest="data_command", required=True)
+    local = command("import", "validate and seal local Record splits", _cmd_data, datasets)
+    listing = command("list", "list datasets and versions", _cmd_data, datasets)
+    prepare = command("prepare", "download and convert a dataset", _cmd_data, datasets)
+    verify = command("verify", "check a dataset against SHA256SUMS", _cmd_data, datasets)
+    show = command("show", "print records from a prepared split", _cmd_data, datasets)
+    for add in (local, listing, prepare, verify, show):
+        add("--data-root", help="data root (default: paths.data_root)")
+    for add in (prepare, verify, show):
+        add("name", help="registered dataset name")
+    for add in (verify, show, evaluate):
+        add("--version", help="dataset version (default: the only one)")
+    local("manifest", help="local dataset manifest YAML")
+    prepare("--max-rows", type=_positive_int, help="cap rows per source split (subset version)")
+    show("--split", default="dev")
+    show("-n", type=_positive_int, default=2)
     return parser
 
 

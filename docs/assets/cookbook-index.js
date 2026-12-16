@@ -7,6 +7,13 @@
   const status = form.querySelector('output');
   const rows = index.querySelectorAll('[data-recipe]');
 
+  // 只还原已声明的筛选项，忽略过期值。Restore only valid, declared filters.
+  const url = new URL(location.href);
+  for (const field of controls) {
+    const value = url.searchParams.get(field.name);
+    if ([...field.options].some(o => o.value === value)) field.value = value;
+  }
+
   function filter() {
     let visible = 0;
     for (const row of rows) {
@@ -19,9 +26,28 @@
     status.textContent = visible ? status.dataset.count.replace('{n}', visible) : status.dataset.empty;
   }
 
-  form.addEventListener('change', filter);
+  function languageLinks(url) {
+    for (const link of document.querySelectorAll("a[hreflang]")) {
+      link.search = url.search;
+      link.hash = url.hash;
+    }
+  }
+  function update() {
+    filter();
+    const url = new URL(location.href);
+    for (const {name, value} of controls) {
+      if (value) url.searchParams.set(name, value);
+      else url.searchParams.delete(name);
+    }
+    if (url.search) url.hash = "recipes";
+    try { history.replaceState(null, "", url); }
+    catch { /* 部分浏览器限制本地文件改写地址。Some browsers restrict local file URLs. */ }
+    languageLinks(url);
+  }
+  if (url.hash === "#recipes") languageLinks(url);
+  form.addEventListener('change', update);
   // 浏览器完成表单重置后再读取字段。Read native control values after reset.
-  form.addEventListener('reset', () => requestAnimationFrame(filter));
+  form.addEventListener('reset', () => requestAnimationFrame(update));
   window.addEventListener('pageshow', filter);
   filter();
   form.hidden = false;

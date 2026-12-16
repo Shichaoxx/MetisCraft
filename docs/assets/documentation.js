@@ -89,7 +89,14 @@
       document.querySelectorAll(".md-select a, a[hreflang]").forEach(function (anchor) {
         const lang = anchor.getAttribute("hreflang") || (anchor.getAttribute("href") || "").match(/\/(en|zh)\//)?.[1];
         if (links[lang]) {
-          anchor.setAttribute("href", links[lang]);
+          const paired = new URL(links[lang], location.href);
+          // 只保留配方目录筛选。Preserve only recipe filters.
+          for (const key of ["task", "readout", "evidence"]) {
+            const value = new URLSearchParams(location.search).get(key);
+            if (value) paired.searchParams.set(key, value);
+          }
+          if (location.hash === "#recipes") paired.hash = "recipes";
+          anchor.href = paired;
           // The policy already resolves the exact paired page. Native navigation
           // avoids Zensical interpreting this page URL as a language-site root.
           anchor.setAttribute("target", "_self");

@@ -19,8 +19,8 @@ from metiscraft.judgments import (
     prior_shift,
     probabilities,
 )
-from metiscraft.train.collate import Collator
-from metiscraft.train.loop import accumulate, train_loop
+from metiscraft.train.collate import Collator, to_device
+from metiscraft.train.loop import accumulate, param_groups, pos_weight_for, train_loop
 from tests.modeling.tiny import (
     choice_row,
     multilabel_row,
@@ -49,6 +49,43 @@ def _rows(n):
 
 def _grads(model):
     return {n: p.grad.clone() for n, p in model.named_parameters() if p.grad is not None}
+
+
+def test_param_groups_keep_shared_weight_once_and_skip_frozen_params():
+    model = torch.nn.Module()
+    model.backbone = torch.nn.Linear(2, 2)
+    model.head = torch.nn.Linear(2, 2)
+    model.head.weight = model.backbone.weight
+    model.head.bias.requires_grad_(False)
+    cfg = TrainConfig()
+    assert param_groups(model, cfg) == [
+        {"params": [model.backbone.bias], "lr": cfg.lr},
+        {"params": [model.head.weight], "lr": cfg.head_lr},
+    ]
+    with pytest.raises(ValueError, match="nothing to train"):
+        param_groups(model.requires_grad_(False), cfg)
+
+
+def test_auto_weight_counts_soft_targets_and_ignores_other_kinds():
+    row = multilabel_row(1)
+    row["supervision"] = {"kind": "multi_label", "soft": [0.5, 0.1, 0.0]}
+    objective = ObjectiveConfig(pos_weight="auto")
+    assert pos_weight_for([choice_row(0), row], objective).item() == pytest.approx(4)
+    assert pos_weight_for([choice_row(0)], objective) is None
+
+
+def test_only_cuda_destination_uses_non_blocking_copy(monkeypatch):
+    batch = {"x": torch.zeros(2), "ids": ["first", "second"]}
+    calls = []
+
+    def record(self, device, *, non_blocking):
+        calls.append((device.type, non_blocking))
+        return self
+
+    monkeypatch.setattr(torch.Tensor, "to", record)
+    for device in ("cuda", "cpu"):
+        assert to_device(batch, torch.device(device)) == batch
+    assert calls == [("cuda", True), ("cpu", False)]
 
 
 @pytest.mark.parametrize("split", [(4, 4), (3, 5), (1, 7)])

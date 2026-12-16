@@ -21,6 +21,30 @@ def test_candidate_order_accepts_a_single_pass_iterator():
     assert builder.candidate_list(record, reversed(range(3))) == expected
 
 
+@pytest.mark.parametrize("readout", [KEV, JEVFORGE])
+def test_static_options_are_cached_but_messages_are_not(monkeypatch, readout):
+    tokenizer = tiny_tokenizer()
+    tokenizer.add_special_tokens({"additional_special_tokens": list(KEV_MARKERS)})
+    calls = []
+    encode = tokenizer.encode
+
+    def track(text, **kwargs):
+        calls.append(text)
+        return encode(text, **kwargs)
+
+    monkeypatch.setattr(tokenizer, "encode", track)
+    collator = Collator(tokenizer, ReadoutConfig(**readout), 128)
+    record = Record.model_validate(choice_row(0, state="lost item"))
+    first = collator.encode(record)
+    assert first == collator.encode(record)
+    assert sum("billing" in text for text in calls) == 1
+    assert sum("lost item" in text for text in calls) == 2
+    if readout == KEV:
+        assert collator.builder.kev(record, iter(range(3))) == first
+        with pytest.raises(ValueError, match="permutation"):
+            collator.builder.kev(record, [1, 1, 0])
+
+
 def test_kev_marker_positions_follow_gold_and_pointer_scores_match():
     tokenizer = tiny_tokenizer()
     tokenizer.add_special_tokens({"additional_special_tokens": list(KEV_MARKERS)})

@@ -214,6 +214,19 @@ def test_bf16_biased_head_preserves_fused_rounding(monkeypatch):
         assert torch.equal(model(batch), expected)
 
 
+def test_candidate_projection_respects_instance_forward_override(monkeypatch):
+    model, tok = tiny_decision_model("qwen3", ANSWER)
+    model.eval()
+    head = model.backbone.get_output_embeddings()
+    batch = Collator(tok, model.readout, 128)([choice_row(1)])
+    original = head.forward
+    monkeypatch.setattr(head, "forward", lambda h: original(h) + 2)
+    with torch.no_grad():
+        h = model.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
+        expected = head(h[:, -1]).gather(1, batch["codes"])
+        torch.testing.assert_close(model(batch), expected)
+
+
 def test_code_cache_is_local_and_state_not_cached(monkeypatch):
     tok = tiny_tokenizer()
     first = Record.model_validate(choice_row(0, state="red"))
@@ -232,3 +245,10 @@ def test_code_cache_is_local_and_state_not_cached(monkeypatch):
     assert "red" in calls and "green" in calls
     PromptBuilder(tok, 256).answer_token(first)
     assert calls.count("A") == 2
+
+    for row, labels in [(score_row(1), ["0", "1", "2"]), (noul_row(2), ["yes", "no"])]:
+        record = Record.model_validate(row)
+        answer = builder.answer_token(record)
+        assert answer.codes == tok.convert_tokens_to_ids(labels)
+        assert builder.answer_token(record) == answer
+        assert all(calls.count(label) == 1 for label in labels)

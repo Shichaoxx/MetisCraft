@@ -284,3 +284,19 @@ def test_carving_hashes_once_per_row_and_preserves_boundaries(monkeypatch):
         "dev": [rows[2]],
         "test": [],
     }
+
+
+def test_label_order_is_read_once_per_dataset_version(data_root, monkeypatch):
+    from metiscraft.data.converters import common
+
+    calls = []
+    read = common.read_card
+
+    def traced(path):
+        calls.append(path)
+        return read(path)
+
+    monkeypatch.setattr(common, "read_card", traced)
+    for name in ("banking77", "clinc150"):
+        prepare_dataset(name, data_root, fetcher=fake_fetcher)
+    assert len(calls) == 2

@@ -35,7 +35,8 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from metiscraft.data.registry import DatasetEntry
+from metiscraft.data.fetch import FetchResult, copy_relative, download_root
+from metiscraft.data.registry import DatasetEntry, get_entry
 from metiscraft.data.store import read_sha256sums, sha256_file
 
 OFFLINE = {"HF_HUB_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
@@ -93,8 +94,7 @@ def _copy_tokenizer(root: Path, dest: Path) -> None:
             continue
         if sha256_file(root / rel) != digest:
             raise BuildError(f"{root / rel} does not match its SHA256SUMS")
-        (dest / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / rel, dest / rel)
+        copy_relative(root, dest, rel)
 
 
 def serve_inputs(
@@ -102,15 +102,11 @@ def serve_inputs(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """The wrapper's configuration, and what to record about each declared input."""
     from metiscraft.data.prepare import prepare_dataset
-    from metiscraft.data.registry import get_entry
 
     inputs = entry.params["build"].get("inputs", {})
-    config: dict[str, Any] = {
-        "datasets": {},
-        "tokenizers": {},
-        "cache_dir": str(work / "datasets-cache"),
-    }
     record: dict[str, Any] = {"datasets": {}, "tokenizers": {}}
+    config: dict[str, Any] = {kind: {} for kind in record}
+    config["cache_dir"] = str(work / "datasets-cache")
     for repo, name in inputs.get("datasets", {}).items():
         dep = get_entry(name)
         if dep.repo != repo:
@@ -143,15 +139,13 @@ def run_steps(steps: list[list[str]], tree: Path, config_path: Path, log_path: P
     env = {**os.environ, **OFFLINE}
     with open(log_path, "a", encoding="utf-8") as log:
         for step in steps:
-            log.write(f"$ {' '.join(step)}\n")
-            log.flush()
+            print("$", *step, file=log, flush=True)
             command = [sys.executable, "-I", "-m", __name__, str(config_path), *step]
             done = subprocess.run(command, cwd=tree, env=env, stdout=log, stderr=subprocess.STDOUT)
             if done.returncode:
                 tail = log_path.read_text(encoding="utf-8").splitlines()[-20:]
-                raise BuildError(
-                    f"step `{' '.join(step)}` exited with {done.returncode}:\n" + "\n".join(tail)
-                )
+                error = f"step `{' '.join(step)}` exited with {done.returncode}:"
+                raise BuildError("\n".join([error, *tail]))
 
 
 def verify_outputs(source: Path, tree: Path, specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -182,10 +176,8 @@ def verify_outputs(source: Path, tree: Path, specs: list[dict[str, Any]]) -> lis
         raise BuildError("params.build.verify lists no required published hashes")
     wrong = [r["file"] for r in checked if r["built"] != r["published"]]
     if wrong:
-        raise BuildError(
-            f"{len(wrong)} of {len(checked)} built files differ from the published hashes: "
-            + ", ".join(wrong)
-        )
+        error = f"{len(wrong)} of {len(checked)} built files differ from the published hashes"
+        raise BuildError(f"{error}: {', '.join(wrong)}")
     return rows
 
 
@@ -193,15 +185,11 @@ def keep_outputs(tree: Path, raw_dir: Path, patterns: list[str]) -> list[str]:
     """Copy the built files matching ``patterns`` into ``raw_dir`` under their repository paths."""
     kept = set()
     for pattern in patterns:
-        matched = sorted(p for p in tree.glob(pattern) if p.is_file())
+        matched = {p.relative_to(tree) for p in tree.glob(pattern) if p.is_file()}
         if not matched:
             raise BuildError(f"the build produced nothing matching {pattern}")
-        for path in matched:
-            rel = path.relative_to(tree)
-            (raw_dir / rel).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, raw_dir / rel)
-            kept.add(rel.as_posix())
-    return sorted(kept)
+        kept.update(matched)
+    return sorted(copy_relative(tree, raw_dir, rel) for rel in kept)
 
 
 def environment() -> dict[str, str]:
@@ -216,16 +204,14 @@ def build(
     entry: DatasetEntry, data_root: Path, models_root: Path | None, work: Path
 ) -> dict[str, Any]:
     """Build in ``work`` (outputs stay in ``work/tree``) and verify; returns what to record."""
-    from metiscraft.data.fetch import download_root
-
     spec = entry.params["build"]
     source = checkout(entry, download_root(data_root) / "git")
-    tree = Path(work) / "tree"
-    shutil.copytree(source, tree, ignore=shutil.ignore_patterns(".git"))
-    config, inputs = serve_inputs(entry, data_root, models_root, Path(work))
-    config_path = Path(work) / "inputs.json"
+    work = Path(work)
+    tree = shutil.copytree(source, work / "tree", ignore=shutil.ignore_patterns(".git"))
+    config, inputs = serve_inputs(entry, data_root, models_root, work)
+    config_path = work / "inputs.json"
     config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    log_path = Path(work) / "build.log"
+    log_path = work / "build.log"
     steps = [[str(part) for part in step] for step in spec["steps"]]
     run_steps(steps, tree, config_path, log_path)
     return {
@@ -240,7 +226,6 @@ def build(
 def fetch_build(entry: DatasetEntry, data_root: Path, raw_dir: Path):
     """The fetcher for built entries: build beside the staging version, keep ``files``."""
     from metiscraft.config import resolve_paths
-    from metiscraft.data.fetch import FetchResult
 
     models_root = resolve_paths().models_root
     with tempfile.TemporaryDirectory(prefix=".build-", dir=Path(raw_dir).parent.parent) as tmp:

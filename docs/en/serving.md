@@ -41,6 +41,28 @@ CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --outpu
 
 With `--output`, results go to a temporary file in the destination directory. The CLI replaces the destination only after the entire input succeeds. Allow space for both files. Without this flag, stdout can contain results from earlier rows when a later row fails.
 
+With this candidate, `predict` and `eval` accept `--batch-size 4` for four questions at a time (default 8). Requests in mixed files remain separate. The limit also applies within each request. Independent candidates expand into multiple sequences per question, so try a smaller batch if memory is tight. Python also accepts a one-pass Record iterator.
+
+```python
+from pathlib import Path
+from metiscraft.data.store import read_jsonl
+
+for row in predictor.iter_records(read_jsonl(Path("records.jsonl")), batch_size=4):
+    print(row["id"], row["decision"])
+```
+
+## Inspect classification errors { #report }
+
+Use this candidate with saved **evaluation** rows containing scores and supervision. Ordinary `predict` output lacks gold labels and cannot be used here.
+
+```bash
+metiscraft report "$RUN/eval/dev.predictions.jsonl" --output classes.json
+```
+
+Check `n_hard / n` for coverage, then inspect `groups` for macro and support-weighted F1 by task, judgment type and candidate set. Choice and multi-label candidates align by ID after reordering. Score levels retain order. The report uses raw scores because positive temperature scaling preserves ranks and signs.
+
+Under `per_class`, compare precision, recall, F1, gold `support` and `predicted` counts. Zero denominators give zero. The macro average includes labels seen in gold or predictions for single-label tasks and every candidate for multi-label tasks. In `confusions`, `gold=security` and `predicted=payments` means a security case went to payments. Errors appear in descending count order. Multi-label decisions are independent and have no paired confusions. Omit `--output` to print JSON.
+
 ## Serve `/v1/systemone`
 
 Install the `serve` extra, then start the service in the foreground:

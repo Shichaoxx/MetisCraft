@@ -6,24 +6,18 @@ hide:
 <div class="home-hero" markdown="1">
 <div class="home-intro" id="a-toolkit-for-jevlike-models" markdown="1">
 
-<p class="home-eyebrow">Decision models &amp; tools · Second edition preview</p>
+<p class="home-eyebrow">Decision models &amp; tools</p>
 
 # *Metis*
 
-A customer reports a stolen card. Which team should take the case, and does it need urgent attention? Follow the model’s decision, look up the tools or run the experiment yourself.
+One stolen card. Two unfamiliar payments. A model reads the message, picks one of six support queues and decides whether the case is urgent.
 
-<nav class="home-actions" aria-label="Main sections">
-  <a href="jevlike/index.md"><strong lang="en">SystemOne</strong><span>Model research</span></a>
-  <a href="metiscraft/index.md"><strong lang="en">MetisCraft</strong><span>Developer manual</span></a>
-  <a href="cookbook/index.md"><strong lang="en">Cookbook</strong><span>Experiments</span></a>
-</nav>
-
-[0.1.0 release](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.1.0) · [Installation](installation.md)
+[Follow the decision →](cookbook/decision.md)　[Install MetisCraft](installation.md)
 
 </div>
 <div class="home-specimen" markdown="1">
 
-## Start with a recorded decision
+## Support routing · Recorded response
 
 <blockquote lang="en">My card was stolen this morning and there are two payments on it that I did not make.</blockquote>
 
@@ -36,7 +30,7 @@ A customer reports a stolen card. Which team should take the case, and does it n
 
 <div class="specimen-caption" markdown="1">
 
-The message was written for this example. Both answers come from the routing model’s recorded response. [Inspect the request and response](cookbook/decision.md)
+Recorded output for an illustrative message. [Inspect the request and response](cookbook/decision.md)
 
 </div>
 
@@ -46,6 +40,12 @@ The message was written for this example. Both answers come from the routing mod
 
 </div>
 </div>
+
+<nav class="home-actions" aria-label="Main sections">
+  <a href="jevlike/index.md"><strong lang="en">SystemOne</strong><span>Research</span><small>Work through four different readouts</small></a>
+  <a href="metiscraft/index.md"><strong lang="en">MetisCraft</strong><span>Manual</span><small>Check recipes, predict and inspect errors</small></a>
+  <a href="cookbook/index.md"><strong lang="en">Cookbook</strong><span>Experiments</span><small>Try the CPU tutorial or browse 12 recipes</small></a>
+</nav>
 
 ## Inside a SystemOne decision { #understand-the-computation }
 
@@ -66,7 +66,7 @@ python -m pip install 'metiscraft[serve]==0.1.0'
 metiscraft init my-first-judge
 ```
 
-[Continue the CPU tutorial](cookbook/first-model.md) · [Source and release differences](metiscraft/index.md)
+[Continue the CPU tutorial](cookbook/first-model.md) · [Source and release differences](metiscraft/index.md) · [Choose a command](metiscraft/index.md#commands)
 
 ![One Recipe: Sealed Inputs, Hash-Bound Artifacts and Guarded Serving](../visuals/figures/atlas-system-lifecycle.en.svg)
 
@@ -82,13 +82,13 @@ metiscraft init my-first-judge
 
 </div>
 
-## Can a model recognize a reworded option? { #paired }
+## What if the options change? { #paired }
 
-Keep all 959 messages unchanged and edit only the options. When descriptions were paraphrased, the Tev1 readout went from 922 correct to 833. Compare that with reordering or adding distractors.
+Keep 959 messages fixed. Rewording the options took Tev1 from 922 correct to 833. Compare all three readouts.
 
 <div class="home-study" data-paired-results hidden></div>
 
-Each recipe used the same Qwen3-0.6B-Base with one seed in MetisCraft. Prompts and training objectives differed too. [Paired comparisons and limitations](../../recipes/banking77_jevlike/README_en.md)
+One seed each on Qwen3-0.6B-Base. Prompts and objectives also varied. [Paired comparisons and limitations](../../recipes/banking77_jevlike/README_en.md) [See the three recipes →](cookbook/index.md?evidence=paired#recipes)
 
 ## Tev1 4B reproduction
 

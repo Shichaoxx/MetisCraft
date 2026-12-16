@@ -12,6 +12,8 @@ MetisCraft is a Python toolkit for training models that answer a question from a
 
 **Versions**　PyPI ships 0.1.0. The 0.2.0rc1 source tree adds JevForge prompts and the Kev pointer readout.
 
+This candidate adds `--batch-size` for `predict` and `eval`, streaming Python inference and a recipe JSON Schema. With a saved evaluation, run `metiscraft report "$RUN/eval/dev.predictions.jsonl"` to inspect per-class metrics and frequent confusions. [Candidate commands and required inputs](docs/en/metiscraft/index.md#commands)
+
 ## Train a first model on CPU
 
 Start in a fresh Python 3.10 or 3.11 environment with a suitable PyTorch build. The example creates a tiny random model and synthetic data locally. Run these commands in a POSIX shell.

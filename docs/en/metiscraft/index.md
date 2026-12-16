@@ -8,6 +8,20 @@ One support message can raise two questions. Which queue should handle it (`choi
   <a href="../serving.md"><small>Existing run</small>Load and predict</a>
 </nav>
 
+## Choose a command by input { #commands }
+
+These commands use the **0.2.0rc1 source**. Prepare the inputs in the CPU tutorial directory. If you already have a run, set `RUN` to its path. Changing an option previews a command without executing it.
+
+<div data-commands hidden></div>
+
+| Available input | Action | Output |
+| --- | --- | --- |
+| `recipe.yaml` | `config check` verifies the recipe, data and local base | Dataset version, base hash and output root |
+| `artifact/` and `records.jsonl` | [Predict in batches](../serving.md#streaming) with `--batch-size` | `predictions.jsonl` in input order |
+| `eval/dev.predictions.jsonl` | [Inspect errors by class](../serving.md#report) without loading weights | `per_class` and `confusions` with support and error directions |
+
+For editor completions, run `metiscraft config schema > recipe.schema.json` and associate the JSON Schema with recipe YAML. Run `config check` for cross-field constraints and local file checks.
+
 ## Installation and first run
 
 Choose an environment in the [installation guide](../installation.md). Check the package with `metiscraft --version`. For a source checkout, also record `git rev-parse HEAD` since different commits can share a package version.

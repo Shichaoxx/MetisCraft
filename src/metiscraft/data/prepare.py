@@ -11,7 +11,7 @@ from metiscraft.data.converters import ConverterContext, get_converter
 from metiscraft.data.dedup import eval_first_filter
 from metiscraft.data.fetch import FetchResult
 from metiscraft.data.registry import DatasetEntry, get_entry
-from metiscraft.data.store import ROLES, DatasetVersion
+from metiscraft.data.store import ROLES, DatasetVersion, validate_limit
 from metiscraft.data.usage import EVALUATION_ROLES, validate_split_isolation
 
 Fetcher = Callable[[DatasetEntry, Path, Path], list[str] | FetchResult]
@@ -59,18 +59,13 @@ def prepare_dataset(
     fetcher: Fetcher | None = None,
     staging_parent: Path | None = None,
 ) -> DatasetVersion:
-    if max_rows is not None and (
-        isinstance(max_rows, bool) or not isinstance(max_rows, int) or max_rows <= 0
-    ):
-        raise ValueError("max_rows must be a positive integer")
+    validate_limit(max_rows, "max_rows")
     entry = get_entry(name)
     if entry.converter is None:
         raise NotImplementedError(f"{name} is registered but has no converter")
     data_root = Path(data_root)
-    version = (
-        entry.default_version if max_rows is None else f"{entry.default_version}-max{max_rows}"
-    )
-    target = DatasetVersion(data_root / name / version)
+    suffix = "" if max_rows is None else f"-max{max_rows}"
+    target = DatasetVersion(data_root / name / (entry.default_version + suffix))
     if target.root.exists():
         target.verify()
         return target
@@ -82,10 +77,10 @@ def prepare_dataset(
         fetched = fetcher(entry, data_root, stage.raw_dir)
         if not isinstance(fetched, FetchResult):
             fetched = FetchResult(files=list(fetched))
-        ctx = ConverterContext(entry=entry, raw_dir=stage.raw_dir, max_rows=max_rows)
+        ctx = ConverterContext(entry, stage.raw_dir, max_rows)
+        sources = dict.fromkeys(entry.splits.values())
         roles, origin = assign_roles(
-            entry,
-            {s: list(converter.iter_split(ctx, s)) for s in dict.fromkeys(entry.splits.values())},
+            entry, {s: list(converter.iter_split(ctx, s)) for s in sources}
         )
         manifests = dict(fetched.manifests)
         report = {}

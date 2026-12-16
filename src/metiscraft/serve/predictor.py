@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,7 @@ from metiscraft.config import Paths, ReadoutConfig, resolve_paths
 from metiscraft.data.contract import Record
 from metiscraft.data.jev import request_to_records
 from metiscraft.data.store import IntegrityError
-from metiscraft.evaluate.infer import predict
+from metiscraft.evaluate.infer import batches, predict
 from metiscraft.judgments import decide, prior_shift, probabilities
 from metiscraft.modeling.backbone import DTYPES, load_tokenizer, resolve_base
 from metiscraft.modeling.identity import verify_identity
@@ -127,17 +127,20 @@ class Predictor:
         calibration = load_calibration(Path(calibration_dir), artifact) if calibration_dir else None
         return cls(model, tokenizer, meta, calibration, device)
 
-    def _calibrated(self, records, batch_size=8, usage=None):
-        raw = predict(
+    def _scores(self, records, batch_size, **options):
+        """评测与服务共用相同的组批和偏置。Share batching and offsets with evaluation."""
+        return predict(
             self.model,
             records,
             self.collator,
             batch_size=batch_size,
             device=self.device,
             offsets=self.offsets,
-            usage=usage,
-            supervised=False,
+            **options,
         )
+
+    def _calibrated(self, records, batch_size=8, usage=None):
+        raw = self._scores(records, batch_size, usage=usage, supervised=False)
         for row, pred in zip(records, raw, strict=True):
             kind = pred["kind"]
             selection = calibration_for(self.calibration, pred["task_id"], kind)
@@ -147,39 +150,42 @@ class Predictor:
             )
             yield row, pred, probs, calibration
 
-    def predict_records(
-        self, records: Sequence[Record | dict[str, Any]], batch_size: int = 8
-    ) -> list[dict[str, Any]]:
-        out = []
-        for row, pred, probs, calibration in self._calibrated(records, batch_size):
-            kind = pred["kind"]
-            top = max(probs) if kind != "noul" else max(probs[0], 1 - probs[0])
-            out.append(
-                {
+    def iter_records(
+        self, records: Iterable[Record | dict[str, Any]], batch_size: int = 8
+    ) -> Iterator[dict[str, Any]]:
+        """按批消费生成器，输出顺序与输入一致。Stream results in input order."""
+        for batch in batches(records, batch_size):
+            for row, pred, probs, calibration in self._calibrated(batch, batch_size):
+                kind, ids = pred["kind"], pred["choice_ids"]
+                top = max(probs[0], 1 - probs[0]) if kind == "noul" else max(probs)
+                yield {
                     "id": row.id if isinstance(row, Record) else pred["id"],
                     "task_id": pred["task_id"],
                     "kind": kind,
-                    "choice_ids": pred["choice_ids"],
+                    "choice_ids": ids,
                     "raw_scores": pred["scores"],
                     "probabilities": probs,
                     "probability_semantics": SEMANTICS[kind],
                     "calibration": calibration,
                     "base_verification": self.meta.get("base_verification", "in_memory"),
-                    "decision": decide(kind, probs, pred["choice_ids"]),
+                    "decision": decide(kind, probs, ids),
                     "abstained": False,
                     "uncertainty": 1.0 - top,
                 }
-            )
-        return out
 
-    def answer_request(self, request: dict[str, Any]) -> dict[str, Any]:
+    def predict_records(
+        self, records: Iterable[Record | dict[str, Any]], batch_size: int = 8
+    ) -> list[dict[str, Any]]:
+        return list(self.iter_records(records, batch_size))
+
+    def answer_request(self, request: dict[str, Any], *, batch_size: int = 8) -> dict[str, Any]:
         """Answer an official ``/v1/systemone`` request in the official response shape."""
         records = request_to_records(request, task_id=self.meta["task"], request_id="request")
         default = None
         if not self.explicit_routes_required and len(self.task_ids) == 1:
             default = next(iter(self.task_ids))
-        for record in records:
-            name = record.id.split(":", 1)[1]
+        names = [r.id.partition(":")[2] for r in records]
+        for name, record in zip(names, records, strict=True):
             task_id = self.task_map.get(name, default)
             if task_id is None:
                 raise ValueError(
@@ -189,8 +195,8 @@ class Predictor:
         usage = {"input_tokens": 0, "output_tokens": 0}
         answers: dict[str, Any] = {}
         # 直接生成协议响应，省去批量接口的中间字典。Skip batch output materialization for HTTP.
-        for record, pred, probs, calibration in self._calibrated(records, usage=usage):
-            name = record.id.split(":", 1)[1]
+        results = self._calibrated(records, batch_size, usage)
+        for name, (record, pred, probs, calibration) in zip(names, results, strict=True):
             LOGGER.info("question=%s task_id=%s calibration=%s", name, record.task_id, calibration)
             kind, ids = pred["kind"], pred["choice_ids"]
             if kind == "noul":

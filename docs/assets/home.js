@@ -1,5 +1,20 @@
-// 配对比较直接读取构建时的实验计数。Use archived counts embedded by the site builder.
 (() => {
+  const actions = document.querySelector(".home-actions");
+  if (!actions) return;
+  // 滚动时仍可直达三栏，链接沿用正文地址。Keep all three section links within reach.
+  const shortcuts = document.createElement("nav");
+  shortcuts.setAttribute("aria-label", actions.getAttribute("aria-label"));
+  shortcuts.className = "home-shortcuts";
+  for (const section of actions.children) {
+    const link = document.createElement("a");
+    link.href = section.href;
+    link.textContent = section.querySelector("strong").textContent;
+    link.title = section.querySelector("span").textContent;
+    shortcuts.append(link);
+  }
+  document.querySelector(".md-header__title").after(shortcuts);
+
+  // 配对比较直接读取构建时的实验计数。Use archived counts embedded by the site builder.
   const study = document.querySelector("[data-paired-results]");
   if (!study?.dataset.pairedResults) return;
   const zh = document.documentElement.lang.startsWith("zh");
@@ -50,20 +65,4 @@
   study.append(choices, plot, key);
   show(4);
   study.hidden = false;
-  // 交互预览共用同一份内容与记录。The alternate preview shares all evidence and links.
-  if (new URLSearchParams(location.search).get("view") === "lab") {
-    const hero = document.querySelector(".home-hero");
-    const title = document.getElementById("paired");
-    if (hero && title) {
-      const section = document.createElement("section");
-      section.className = "paired-lead";
-      const introduction = title.nextElementSibling;
-      const note = study.nextElementSibling;
-      section.append(title, introduction, study, note);
-      const specimen = hero.querySelector(".home-specimen");
-      hero.append(section);
-      if (specimen) hero.after(specimen);
-      hero.classList.add("demo-first");
-    }
-  }
 })();

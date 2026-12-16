@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from typing import Any
 
 from pydantic import ValidationError
 
-from metiscraft.data.contract import Option, Question, Supervision, content_hash
+from metiscraft.data.contract import Option, Question, Record, Supervision, content_hash
 from metiscraft.data.converters import Converter, ConverterContext, register
 from metiscraft.data.converters.common import parquet_rows, provenance, sourced_record
 from metiscraft.data.jev import request_to_records
@@ -21,7 +20,7 @@ class JevRequests(Converter):
     name = "jev_requests"
     version = "2"
 
-    def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+    def iter_records(self, ctx: ConverterContext, split: str) -> Iterator[Record]:
         for row in parquet_rows(ctx, split):
             request = {"state": json.loads(row["state"]), "questions": json.loads(row["questions"])}
             gold = json.loads(row["gold"]) if row.get("gold") else None
@@ -35,15 +34,13 @@ class JevRequests(Converter):
                 teacher={"id": "undisclosed", "license": "unknown"},
                 extra={"workflow": row.get("workflow")},
             )
-            records = request_to_records(
+            yield from request_to_records(
                 request,
                 task_id=f"{ctx.entry.name}/{row.get('workflow', 'all')}",
                 request_id=f"{ctx.entry.name}:{row['id']}",
                 gold=gold,
                 provenance=base,
             )
-            for record in records:
-                yield record.model_dump(mode="json", exclude_none=True)
 
 
 def _flat_question(kind: str, options: list[str], target: list[float], parse_described: bool):
@@ -75,7 +72,7 @@ class _FlatRows(Converter):
 
     extra_fields: tuple[str, ...] = ()
 
-    def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+    def iter_records(self, ctx: ConverterContext, split: str) -> Iterator[Record]:
         key = "train_filter" if split == ctx.entry.splits.get("train") else "eval_filter"
         rules = ctx.entry.params.get(key) or {}
         for i, row in enumerate(parquet_rows(ctx, split)):
@@ -100,10 +97,9 @@ class _FlatRows(Converter):
                 ctx, self, split, index, content_hash(state), label_form="soft", extra=extra
             )
             supervision = Supervision(has_hard_label=False, kind=question.type, soft=soft)
-            record = sourced_record(
+            yield sourced_record(
                 ctx, row, state, question, supervision, origin, split_key=row["group_id"]
             )
-            yield record.model_dump(mode="json", exclude_none=True)
 
 
 @register

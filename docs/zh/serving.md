@@ -38,6 +38,28 @@ CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --outpu
 
 指定 `--output` 后，结果先写入目标目录下的临时文件。全部输入处理成功后才替换目标文件，请为新旧文件同时保留空间。默认输出到标准输出时，如果后续输入失败，前面已经输出的结果仍会保留。
 
+本轮源码的 `predict` 和 `eval` 可用 `--batch-size 4` 改成每批 4 道题，默认 8。混合文件里的请求独立处理，批量上限同样约束单个请求内的多道题。独立候选会把每题展开为多条序列，显存不足时可先减小批量。长文件也可以把只消费一次的 Record 迭代器交给 Python。
+
+```python
+from pathlib import Path
+from metiscraft.data.store import read_jsonl
+
+for row in predictor.iter_records(read_jsonl(Path("records.jsonl")), batch_size=4):
+    print(row["id"], row["decision"])
+```
+
+## 从逐题结果查误判 { #report }
+
+用本轮源码打开运行目录中已保存的**评测**结果。该文件包含分数和监督信息。普通 `predict` 的输出没有金标，不能用作报告输入。
+
+```bash
+metiscraft report "$RUN/eval/dev.predictions.jsonl" --output classes.json
+```
+
+先看 `n_hard / n` 确认多少条样本有明确硬标签。再按任务、题型和候选集查看 `groups` 中的宏平均与按样本数加权的 F1。单选和多标签按 ID 对齐重排的候选，等级题保留顺序。报告使用原始分数，正温度缩放保留排序和符号。
+
+在 `per_class` 对照精确率、召回率、F1、真实样本数 `support` 与预测数 `predicted`。分母为零时记 0。分类宏平均只计金标或预测中出现的类别，多标签宏平均计入所有候选。比如 `gold=security`、`predicted=payments` 表示安全工单被分给支付团队，`confusions` 按这类误判的次数降序排列。多标签独立判断，不强行配对漏标与错标。省略 `--output` 即可直接查看 JSON。
+
 ## 提供 `/v1/systemone` 服务
 
 安装 `serve` 依赖组后，在前台启动服务：

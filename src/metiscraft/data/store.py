@@ -13,15 +13,17 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shutil
+import stat
 import tempfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, get_args
 
 import yaml
 
@@ -29,18 +31,18 @@ from metiscraft import __version__
 
 SUMS_FILE = "SHA256SUMS"
 META_FILE = "dataset.yaml"
-ROLES = ("train", "calib", "dev", "test", "eval_only")
+SplitRole = Literal["train", "calib", "dev", "test", "eval_only"]
+ROLES = get_args(SplitRole)
 EVAL_ONLY_ROLES = ("test", "eval_only")
 
 
 def purpose_files(files: dict[str, str]) -> dict[str, list[str]]:
     """划分用途与清单共用同一规则。Share role rules between writing and validation."""
-    return {
-        "algorithm_input.json": [
-            path for role, path in files.items() if role not in EVAL_ONLY_ROLES
-        ],
-        "eval_only.json": [path for role, path in files.items() if role in EVAL_ONLY_ROLES],
-    }
+    groups = {"algorithm_input.json": [], "eval_only.json": []}
+    for role, path in files.items():
+        key = "eval_only.json" if role in EVAL_ONLY_ROLES else "algorithm_input.json"
+        groups[key].append(path)
+    return groups
 
 
 class IntegrityError(RuntimeError):
@@ -55,50 +57,79 @@ def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
     return digest.hexdigest()
 
 
-def list_files(root: Path) -> list[Path]:
-    """All regular files under ``root`` except the checksum file; symlinks are refused."""
+def list_files(root: Path, *, include_sums: bool = False) -> list[Path]:
+    """数据集和基座只接受常规文件。Inventory regular files, rejecting links and special files."""
+
+    def fail(error: OSError) -> None:
+        raise IntegrityError(f"cannot inspect directory: {error}") from error
+
     files = []
-    for dirpath, dirnames, filenames in os.walk(root):
-        for name in dirnames + filenames:
-            path = Path(dirpath) / name
-            if path.is_symlink():
+    for folder, dirs, names in os.walk(root, onerror=fail):
+        for name in dirs + names:
+            path = Path(folder) / name
+            mode = path.lstat().st_mode
+            if stat.S_ISLNK(mode):
                 raise IntegrityError(f"symlinks are not allowed: {path}")
-        folder = Path(dirpath)
-        files.extend(folder / name for name in filenames if folder != root or name != SUMS_FILE)
+            if stat.S_ISDIR(mode):
+                continue
+            if not stat.S_ISREG(mode):
+                raise IntegrityError(f"expected regular files: {path}")
+            if include_sums or path != root / SUMS_FILE:
+                files.append(path)
     return sorted(files, key=lambda p: p.relative_to(root).as_posix())
 
 
 def write_sha256sums(root: Path) -> Path:
-    lines = [f"{sha256_file(p)}  {p.relative_to(root).as_posix()}" for p in list_files(root)]
+    lines = (f"{sha256_file(p)}  {p.relative_to(root).as_posix()}\n" for p in list_files(root))
     sums = root / SUMS_FILE
-    sums.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    sums.write_text("".join(lines), encoding="utf-8")
     return sums
 
 
-def read_sha256sums(root: Path) -> dict[str, str]:
-    """分词器与数据集采用同一清单语法。Parse tokenizer and dataset manifests uniformly."""
+def read_sha256sums(
+    root: Path, *, check_name: Callable[[str], str] | None = None
+) -> dict[str, str]:
+    """基座清单还允许二进制标记，并严格核对路径。Base manifests also accept binary markers."""
     sums = root / SUMS_FILE
     if not sums.is_file():
         raise IntegrityError(f"{root}: missing {SUMS_FILE}")
+    pattern = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)" if check_name else r"([0-9a-f]{64})  (.+)")
     listed: dict[str, str] = {}
     for line in sums.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
-        digest, _, rel = line.partition("  ")
-        if not rel or rel.startswith("/") or ".." in Path(rel).parts:
+        if not (match := pattern.fullmatch(line)):
             raise IntegrityError(f"{root}: bad entry in {SUMS_FILE}: {line!r}")
+        digest, rel = match.groups()
+        if check_name:
+            rel = check_name(rel)
+        elif rel.startswith("/") or ".." in Path(rel).parts:
+            raise IntegrityError(f"{root}: bad entry in {SUMS_FILE}: {line!r}")
+        if rel == SUMS_FILE:
+            raise IntegrityError(f"{SUMS_FILE} cannot list itself")
         if rel in listed:
             raise IntegrityError(f"{root}: duplicate entry in {SUMS_FILE}: {rel}")
-        listed[rel] = digest
+        listed[rel] = digest.lower()
+    if check_name and not listed:
+        raise IntegrityError(f"{SUMS_FILE} is empty")
     return listed
 
 
 def verify_sha256sums(root: Path) -> int:
-    listed = read_sha256sums(root)
     actual = {p.relative_to(root).as_posix(): p for p in list_files(root)}
-    problems = [f"missing {rel}" for rel in sorted(listed.keys() - actual)]
-    problems.extend(f"unlisted {rel}" for rel in sorted(actual.keys() - listed))
+    return verify_files(root, read_sha256sums(root), actual)
+
+
+def verify_files(root, listed, actual, *, model_files: set[str] | None = None) -> int:
+    """模型只要求关键文件入清单，已列文件全部校验。Verify every listed digest for both stores."""
+    required = actual.keys() if model_files is None else model_files
+    extra = "unlisted" if model_files is None else "unlisted model file"
+    problems = [f"missing {rel}" for rel in sorted(listed.keys() - actual.keys())]
+    problems.extend(f"{extra} {rel}" for rel in sorted(required - listed.keys()))
+    # 基座清单已不完整时，无需读取大权重。Stop before hashing large incomplete models.
     for rel in sorted(listed.keys() & actual):
+        if problems and model_files is not None:
+            break
         if sha256_file(actual[rel]) != listed[rel]:
             problems.append(f"changed {rel}")
     if problems:
@@ -118,9 +149,13 @@ def write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> int:
     return count
 
 
-def read_jsonl(path: Path, limit: int | None = None) -> Iterator[dict[str, Any]]:
+def validate_limit(limit: int | None, name: str = "limit") -> None:
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0):
-        raise ValueError("limit must be a positive integer")
+        raise ValueError(f"{name} must be a positive integer")
+
+
+def read_jsonl(path: Path, limit: int | None = None) -> Iterator[dict[str, Any]]:
+    validate_limit(limit)
     with open(path, encoding="utf-8") as fh:
         yield from (json.loads(line) for line in islice(fh, limit) if line.strip())
 
@@ -165,11 +200,15 @@ class DatasetVersion:
     def has_split(self, role: str) -> bool:
         return self.split_path(role).is_file()
 
-    def load(self, role: str, limit: int | None = None) -> list[dict[str, Any]]:
+    def iter_rows(self, role: str, limit: int | None = None) -> Iterator[dict[str, Any]]:
+        """按行读取同一封存划分。Stream a sealed split in file order."""
         path = self.split_path(role)
         if not path.is_file():
             raise FileNotFoundError(f"{self.name}@{self.version} has no {role} split")
-        return list(read_jsonl(path, limit))
+        return read_jsonl(path, limit)
+
+    def load(self, role: str, limit: int | None = None) -> list[dict[str, Any]]:
+        return list(self.iter_rows(role, limit))
 
     @contextmanager
     def staging(self, parent: Path | None = None) -> Iterator[DatasetVersion]:
@@ -233,9 +272,8 @@ class DatasetVersion:
             "splits": splits,
             "eval_frozen": True,
         }
-        self.meta_path.write_text(
-            yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), "utf-8"
-        )
+        text = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
+        self.meta_path.write_text(text, "utf-8")
 
     def verify(self) -> int:
         if not self.meta_path.is_file():

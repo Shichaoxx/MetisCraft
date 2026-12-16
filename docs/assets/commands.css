@@ -1,0 +1,59 @@
+/* 开发手册的命令选择器。Command picker in the manual. */
+.md-typeset [data-commands] { font-size: .78rem; margin-block: 1rem; }
+[data-commands] fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  border: none;
+  border-bottom: 1px solid var(--metis-rule);
+  margin: 0 0 .8rem;
+  padding: 0;
+  gap: 1.25em;
+  min-width: 0;
+}
+[data-commands] fieldset label { position: relative; cursor: pointer; }
+[data-commands] fieldset span {
+  display: block;
+  color: var(--metis-muted);
+  padding-block: .55em;
+  border-bottom: 2px solid transparent;
+}
+[data-commands] fieldset input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+[data-commands] input:checked + span { color: var(--metis-link); border-color: currentColor; font-weight: 600; }
+[data-commands] :focus-visible + span, [data-commands] select:focus-visible { outline: 2px solid var(--metis-link); }
+.command-screen {
+  background: #202e2d;
+  color: #f3f6ea;
+  padding: .65rem 1rem;
+  border-radius: .36rem;
+}
+[data-md-color-scheme="slate"] .command-screen { background: #16211f; border: 1px solid #43534f; }
+.command-screen > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  color: #b3cec5;
+  font: .66rem/1.5 var(--md-code-font);
+}
+.md-typeset .command-screen button { padding: .35rem 0; color: #f2c6a6; font: 500 .7rem var(--md-text-font); cursor: pointer; }
+.command-screen button:focus-visible { outline-color: #f2c6a6; }
+.md-typeset .command-screen > code {
+  display: block;
+  margin: .6rem 0 .9rem;
+  color: inherit;
+  font: .75rem/1.75 var(--md-code-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: none;
+  padding: 0;
+}
+.command-batch:not([hidden]) { display: inline-flex; align-items: center; gap: .6em; margin-top: .65rem; }
+.command-batch select {
+  appearance: auto;
+  font: inherit;
+  background: var(--metis-surface);
+  border: 1px solid var(--metis-rule);
+  padding: .2em .6em;
+  color: var(--metis-ink);
+}
+.md-typeset [data-commands] p { margin-block: .6rem 0; font-size: .74rem; color: var(--metis-muted); }

@@ -9,6 +9,7 @@
 | 使用场景 | 0.1.0 正式版 | 0.2.0rc1 源码 |
 |---|---|---|
 | 配置与推理 | `config show`、JSONL 批量预测 | 新增[本地预检](training.md#preflight)、[流式预测](serving.md#streaming)并修正独立候选的输入用量 |
+| 配方与评测 | 配方解析、汇总指标 | 新增 [JSON Schema](metiscraft/index.md#commands)、可调批量及[逐类误判报告](serving.md#report) |
 | 基础读出 | 答案 token、标量头 `list` 与 `pairs` | 保留原有读出 |
 | 独立候选与指针 | 支持普通标量 `pairs` | 新增 JevForge 专用提示与 Kev 指针头，适用于文本选择题 |
 | Banking77 | 旧版 `rev-18469841` | `rev-18469841-calib-v2` 移除校准集与测试集间的两条重复消息 |

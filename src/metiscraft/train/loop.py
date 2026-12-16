@@ -35,13 +35,10 @@ def dist_info() -> tuple[int, int]:
 def param_groups(model: torch.nn.Module, cfg: TrainConfig) -> list[dict[str, Any]]:
     head = getattr(model, "head", None)
     head_params = [p for p in head.parameters() if p.requires_grad] if head is not None else []
-    head_ids = {id(p) for p in head_params}
-    backbone = [p for p in model.parameters() if p.requires_grad and id(p) not in head_ids]
-    groups = []
-    if backbone:
-        groups.append({"params": backbone, "lr": cfg.lr})
-    if head_params:
-        groups.append({"params": head_params, "lr": cfg.head_lr})
+    excluded = set(head_params)
+    backbone = [p for p in model.parameters() if p.requires_grad and p not in excluded]
+    rates = ((backbone, cfg.lr), (head_params, cfg.head_lr))
+    groups = [{"params": params, "lr": lr} for params, lr in rates if params]
     if not groups:
         raise ValueError("nothing to train: no parameter requires grad")
     return groups
@@ -50,20 +47,16 @@ def param_groups(model: torch.nn.Module, cfg: TrainConfig) -> list[dict[str, Any
 def pos_weight_for(
     rows: Sequence[dict[str, Any]], objective: ObjectiveConfig
 ) -> torch.Tensor | None:
-    if objective.pos_weight == "none":
-        return None
-    if objective.pos_weight != "auto":
-        return torch.tensor(float(objective.pos_weight))
+    weight = objective.pos_weight
+    if weight != "auto":
+        return None if weight == "none" else torch.tensor(float(weight))
     pos = neg = 0
     for row in rows:
-        if row["question"]["type"] != "multi_label":
-            continue
-        k = len(row.get("candidates") or [])
-        p = sum(target_vector(Record.model_validate(row)))
-        pos, neg = pos + p, neg + k - p
-    if pos == 0:
-        return None
-    return torch.tensor(min(max(neg / pos, 1.0), 100.0))
+        if row["question"]["type"] == "multi_label":
+            targets = target_vector(Record.model_validate(row))
+            p = sum(targets)
+            pos, neg = pos + p, neg + len(targets) - p
+    return torch.tensor(min(max(neg / pos, 1.0), 100.0)) if pos else None
 
 
 def accumulate(

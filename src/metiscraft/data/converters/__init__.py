@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from metiscraft.data.contract import Record
 from metiscraft.data.registry import DatasetEntry
 from metiscraft.registry import Registry
 
@@ -22,6 +23,9 @@ class ConverterContext:
     raw_dir: Path
     max_rows: int | None = None
     stats: Counter = field(default_factory=Counter)
+    _labels: dict[str, list[str]] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
 
 class Converter:
@@ -29,6 +33,11 @@ class Converter:
     version: str = "1"
 
     def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+        # 所有内置转换器共用封存格式。Keep serialization identical across built-in converters.
+        for record in self.iter_records(ctx, split):
+            yield record.model_dump(mode="json", exclude_none=True)
+
+    def iter_records(self, ctx: ConverterContext, split: str) -> Iterator[Record]:
         raise NotImplementedError
 
 

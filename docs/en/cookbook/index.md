@@ -39,7 +39,9 @@ Replace the labels and pretrained base, then produce an artifact you can load, e
 
 Start with the question you want to ask. Open an experiment for its data, training commands, results and limitations, or download the YAML. The 12 recipes span eight groups with different training conditions.
 
-<div data-recipe-index="">
+[Paired experiments only](?evidence=paired#recipes) · [Inspect errors by class](../serving.md#report) · [Compare four readouts](../jevlike/index.md#readout-lab)
+
+<div id="recipes" data-recipe-index="">
 <form hidden="hidden" aria-label="Filter training recipes">
   <label>Task<select name="task">
     <option value="">All</option>

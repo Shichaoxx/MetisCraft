@@ -12,6 +12,8 @@ MetisCraft 是一个训练判断模型的 Python 工具包。比如，收到一�
 
 **版本说明**　PyPI 正式版为 0.1.0。本仓库正在验证 0.2.0rc1，JevForge 提示和 Kev 指针读出需要当前源码。
 
+本轮候选版支持 `predict` 和 `eval` 的 `--batch-size`、Python 流式推理及配方 JSON Schema。已有评测记录时，直接运行 `metiscraft report "$RUN/eval/dev.predictions.jsonl"` 查看各类指标与常见误判。[候选版命令与输入文件](docs/zh/metiscraft/index.md#commands)
+
 ## 在 CPU 上训练第一个模型
 
 准备一个新的 Python 3.10 或 3.11 环境，并安装适合本机的 PyTorch。示例会在本地生成一个随机初始化的微型模型和一份合成数据。在 POSIX shell 中依次运行下面的命令。

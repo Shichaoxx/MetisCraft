@@ -11,19 +11,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import stat
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from metiscraft.data.store import IntegrityError, sha256_file
+from metiscraft.data import store
+from metiscraft.data.store import IntegrityError
 
 SCHEMA = "metiscraft-base/1"
-_SUMS = "SHA256SUMS"
 _SOURCE = "SOURCE.json"
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
-_MANIFEST_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)\Z")
 _WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".gguf", ".h5", ".msgpack")
 
 
@@ -40,17 +37,13 @@ def _relative_name(value: Any) -> str:
     return value
 
 
-def _is_weight(name: str) -> bool:
-    return name.endswith(_WEIGHT_SUFFIXES)
-
-
 def _is_model_file(relative: str) -> bool:
     if relative.startswith(".cache/huggingface/download/"):
         return False
     path = PurePosixPath(relative)
     name = path.name
     return (
-        _is_weight(name)
+        name.endswith(_WEIGHT_SUFFIXES)
         or name.endswith((".json", ".model", ".tiktoken", ".jinja", ".j2", ".py"))
         or name.startswith(("config", "generation_config", "chat_template"))
         or name.startswith(("tokenizer", "vocab", "merges", "special_tokens", "added_tokens"))
@@ -62,7 +55,7 @@ def _require_components(files: dict[str, str]) -> None:
     for required in (_SOURCE, "config.json"):
         if required not in files:
             raise IntegrityError(f"base identity is missing {required}")
-    if not any(_is_weight(name) for name in files):
+    if not any(name.endswith(_WEIGHT_SUFFIXES) for name in files):
         raise IntegrityError("base identity is missing model weights")
     names = {PurePosixPath(name).name for name in files}
     if not any(
@@ -76,50 +69,17 @@ def _require_components(files: dict[str, str]) -> None:
 
 
 def _inventory(root: Path) -> dict[str, Path]:
-    # Reject links in ancestors too: resolving first would erase this evidence.
+    # 解析真实路径会掩盖上级链接。Check ancestors before resolving any links.
     for part in (root, *root.parents):
         if part.is_symlink():
             raise IntegrityError(f"symlinks are not allowed in a base path: {part}")
     if not root.is_dir():
         raise IntegrityError(f"{root}: base must be an existing local directory")
 
-    def walk_error(error: OSError) -> None:
-        raise IntegrityError(f"cannot inspect base directory: {error}") from error
-
-    files = {}
-    for directory, directories, filenames in os.walk(root, onerror=walk_error, followlinks=False):
-        for name in directories + filenames:
-            path = Path(directory) / name
-            mode = path.lstat().st_mode
-            if stat.S_ISLNK(mode):
-                raise IntegrityError(f"symlinks are not allowed in a base directory: {path}")
-            if stat.S_ISDIR(mode):
-                continue
-            if not stat.S_ISREG(mode):
-                raise IntegrityError(f"base files must be regular files: {path}")
-            relative = _relative_name(path.relative_to(root).as_posix())
-            files[relative] = path
-    return files
-
-
-def _manifest(path: Path) -> dict[str, str]:
-    entries = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        match = _MANIFEST_LINE.fullmatch(line)
-        if match is None:
-            raise IntegrityError(f"bad entry in {_SUMS}: {line!r}")
-        digest, name = match.groups()
-        name = _relative_name(name)
-        if name == _SUMS:
-            raise IntegrityError(f"{_SUMS} cannot list itself")
-        if name in entries:
-            raise IntegrityError(f"duplicate entry in {_SUMS}: {name}")
-        entries[name] = digest.lower()
-    if not entries:
-        raise IntegrityError(f"{_SUMS} is empty")
-    return entries
+    return {
+        _relative_name(path.relative_to(root).as_posix()): path
+        for path in store.list_files(root, include_sums=True)
+    }
 
 
 def _identity(files: dict[str, str]) -> dict[str, Any]:
@@ -138,7 +98,7 @@ def _check_indices(files: dict[str, Path]) -> None:
             raise IntegrityError(f"{name}: expected a nonempty weight_map")
         for shard in weight_map.values():
             shard = _relative_name(shard)
-            if not _is_weight(shard) or shard not in files:
+            if not shard.endswith(_WEIGHT_SUFFIXES) or shard not in files:
                 raise IntegrityError(f"{name}: missing or invalid weight shard {shard!r}")
 
 
@@ -153,23 +113,14 @@ def capture_identity(path: str | Path) -> dict[str, Any]:
     root = Path(path).expanduser().absolute()
     try:
         actual = _inventory(root)
-        for required in (_SOURCE, _SUMS):
-            if required not in actual:
-                raise IntegrityError(f"{root}: missing {required}")
+        if _SOURCE not in actual:
+            raise IntegrityError(f"{root}: missing {_SOURCE}")
         source_bytes = actual[_SOURCE].read_bytes()
         if not isinstance(json.loads(source_bytes), dict):
             raise IntegrityError(f"{_SOURCE} must contain a JSON object")
-        listed = _manifest(actual[_SUMS])
-        selected = {name for name in actual if _is_model_file(name)} | {_SOURCE}
-        missing = sorted(listed.keys() - actual.keys())
-        unlisted = sorted(selected - listed.keys() - {_SOURCE})
-        if missing or unlisted:
-            problems = [f"missing {name}" for name in missing]
-            problems.extend(f"unlisted model file {name}" for name in unlisted)
-            raise IntegrityError(f"{root}: " + "; ".join(problems))
-        for name, expected in listed.items():
-            if sha256_file(actual[name]) != expected:
-                raise IntegrityError(f"{root}: changed {name}")
+        listed = store.read_sha256sums(root, check_name=_relative_name)
+        selected = {name for name in actual if _is_model_file(name)}
+        store.verify_files(root, listed, actual, model_files=selected - {_SOURCE})
         # 旧版清单可能没有来源记录。Legacy manifests may omit the source record.
         source_digest = hashlib.sha256(source_bytes).hexdigest()
         if listed.setdefault(_SOURCE, source_digest) != source_digest:

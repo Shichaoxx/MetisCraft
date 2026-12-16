@@ -43,8 +43,8 @@ TypeSafe API outputs.
 ## Documentation and review
 
 With `docs/requirements.txt` installed, run the following checks. The last step
-creates two offline previews at `build/preview/en/index.html` and
-`build/preview/en/interactive.html`. The Chinese previews are under `zh`.
+creates offline home pages at `build/preview/en/index.html` and
+`build/preview/zh/index.html`.
 
 ```bash
 python scripts/build_docs.py

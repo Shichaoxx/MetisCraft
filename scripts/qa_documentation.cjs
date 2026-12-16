@@ -71,17 +71,20 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       await page.waitForFunction(m =>
         document.querySelector('link[rel="icon"]').href.includes(m === 'slate' ? 'mark-dark.svg' : 'mark-light.svg'), mode);
     }
-    // 用归档数据独立核对两个首页的题数、分母和差值。Check both previews against the archived runs.
+    // 用归档数据独立核对首页题数、分母和差值。Check home counts against archived runs.
     const models = JSON.parse(fs.readFileSync(
       path.join(site, 'assets/recipes/banking77_jevlike/results.json'), 'utf8'
     )).models;
-    async function checkHome(lang, lab) {
+    async function checkHome(lang) {
       const study = page.locator('[data-paired-results]');
       const variants = ['original', 'reordered', 'new_distractors', 'expanded', 'paraphrased', 'criteria_swapped'];
       const radios = study.locator('input[name="home-variant"]');
-      const lead = page.locator('.home-hero.demo-first .paired-lead [data-paired-results]');
-      const label = lang + (lab ? ' lab' : ' home');
-      ensure(await lead.count() === Number(lab), label + ' paired comparison placement');
+      const label = lang + ' home';
+      ensure(await page.locator('.home-hero .home-specimen').isVisible() &&
+        await page.locator('.home-hero + .home-actions a').count() === 3,
+        label + ' opens with the case followed by three sections');
+      ensure(await page.locator('.home-views, [data-commands]').count() === 0,
+        label + ' no design switcher or command picker');
       ensure(await study.isVisible() && await radios.count() === variants.length &&
         await radios.nth(4).isChecked(), label + ' default paraphrase chart');
       for (const i of [4, 0, 1, 2, 3, 5]) {
@@ -194,20 +197,50 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       ensure(JSON.stringify(entrances) === JSON.stringify(
         ['jevlike/', 'metiscraft/', 'cookbook/'].map(section => root + section)
       ), lang + ' home links to the three section entrances in order');
+      const shortcuts = await page.locator('.home-shortcuts a').evaluateAll(
+        links => links.map(link => new URL(link.href).pathname)
+      );
+      ensure(JSON.stringify(shortcuts) === JSON.stringify(entrances), lang + ' matching header links');
       const answers = page.locator('.specimen-decisions dd');
       ensure(await answers.count() === 2 && await answers.first().isVisible() &&
         await answers.last().isVisible(), lang + ' both routing decisions are visible');
-      await checkHome(lang, false);
-      await go(root + '?view=lab');
-      await checkHome(lang, true);
+      await checkHome(lang);
       await page.locator('.md-content a[href*="/jevlike/tev1/#"]').click();
       await page.waitForURL(url => url.pathname === root + 'jevlike/tev1/' && Boolean(url.hash));
       ensure(await page.evaluate(() => Boolean(location.hash &&
         document.getElementById(decodeURIComponent(location.hash.slice(1))))),
         lang + ' Tev1 home link opens the item-level comparison');
 
+      // 从案例首页进入手册选择命令。Open the command picker from the case homepage.
+      await go(root);
+      await page.locator('.md-content a[href$="metiscraft/#commands"]').click();
+      await page.waitForURL(url => url.pathname === root + 'metiscraft/' && url.hash === '#commands');
+      const commands = page.locator('[data-commands]');
+      ensure(await commands.isVisible(), lang + ' manual commands');
+      await commands.locator('select').selectOption('4');
+      const code = commands.locator('code');
+      ensure((await code.textContent()).includes('--batch-size 4'), lang + ' change batch size');
+      await commands.locator('input[value="2"]').press('Space');
+      ensure((await code.textContent()).includes('metiscraft report "$RUN/eval/dev.predictions.jsonl"')
+        && !(await commands.locator('select').isVisible()), lang + ' report saved predictions');
+      await commands.locator('button').click();
+      const clip = await page.evaluate(() => navigator.clipboard.readText());
+      ensure(clip === await code.textContent(), lang + ' copy command');
+      await commands.locator('input[value="0"]').press('Space');
+      ensure(await code.textContent() === 'metiscraft config check recipe.yaml', lang + ' check recipe');
+
       await go(root + 'jevlike/#readout-lab');
       await checkReadouts(lang);
+      await page.locator('[data-so-recipes]').click();
+      await page.waitForURL(url => url.pathname === root + 'cookbook/' && url.hash === '#recipes');
+      ensure(await page.locator('[data-recipe]:visible').count() === 1 &&
+        await page.locator('select[name="readout"]').inputValue() === 'pointer',
+        lang + ' readout links to matching recipes');
+      await page.locator('select[name="task"]').selectOption('choice');
+      await page.reload();
+      ensure(await page.locator('select[name="task"]').inputValue() === 'choice' &&
+        await page.locator('select[name="readout"]').inputValue() === 'pointer',
+        lang + ' cookbook filters survive reload');
       await go(root + 'cookbook/');
       await checkRecipes(lang);
 
@@ -237,7 +270,9 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
         lang + ' changing B affects choice A but leaves the independent label fixed');
     }
     report.interactions.push('Three direct section links and interactive score example in both languages');
-    report.interactions.push('Both home views match six archived variants and three readouts in each language');
+    report.interactions.push('Home to manual, command selection, batch size, clipboard and recipe check');
+    report.interactions.push('Readout lab to filtered recipes and shareable filter state');
+    report.interactions.push('Case homepage matches six archived variants and three readouts in each language');
     report.interactions.push('Four teaching readouts, reordered options, temperature and community filter');
     report.interactions.push('Cookbook combined filters, empty results and reset for twelve recipes');
     report.interactions.push('Visible support decisions, Tev1 comparison anchor and keyboard readout selection in both languages');
@@ -264,7 +299,7 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
       for (const [lang, partner] of Object.entries(mapping[route])) ensure(facts.language.some(n=>n.lang===lang&&n.path===partner),route+' missing static language partner '+lang);
       report.pages.push({route,...facts});
     }
-    const slugs = ['', '?view=lab', 'jevlike/', 'metiscraft/', 'cookbook/', 'tensor-analysis/introduction/'];
+    const slugs = ['', 'jevlike/', 'metiscraft/', 'cookbook/', 'tensor-analysis/introduction/'];
     if(args.mode==='candidate') slugs.push('cookbook/first-model/','tensor-analysis/architectures/','tensor-analysis/architectures-token/','tensor-analysis/architectures-structured/','tensor-analysis/architectures-encoders/','reproductions/tev1/');
     else slugs.push('tensor-analysis/','tensor-analysis/answer-token/','tensor-analysis/scalar-heads/','tensor-analysis/training-calibration/','tensor-analysis/readout-comparison/','tensor-analysis/notation/','tensor-analysis/walkthrough/');
     if(!['interactions','themes'].includes(args.mode)) {
@@ -277,7 +312,7 @@ function ensure(ok, detail) { if (!ok) report.failures.push(detail); }
         const facts=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,images:[...document.querySelectorAll('.md-content img')].every(n=>n.complete&&n.naturalWidth),mathErrors:document.querySelectorAll('.math-render-error').length,logo:document.querySelector('.md-logo img')?.src,favicon:document.querySelector('link[rel="icon"]').href}));
         ensure(facts.scroll<=width+1,route+' horizontal overflow '+width+' '+mode+': '+facts.scroll);
         ensure(facts.images&&!facts.mathErrors,route+' layout image/math failure');
-        const file=lang+'-'+(slug==='?view=lab'?'home-lab':slug.replaceAll('/','-')||'home')+'-'+width+'-'+mode+'.png';
+        const file=lang+'-'+(slug.replaceAll('/','-')||'home')+'-'+width+'-'+mode+'.png';
         await page.screenshot({path:path.join(output,file)});
         report.layouts.push({route,width,mode,file,...facts});
       }

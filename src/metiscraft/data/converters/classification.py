@@ -20,7 +20,7 @@ class _Classification(Converter):
         def encode(i, state, label, *, query=None, digest=None, key=None):
             if query is None:
                 query = ctx.entry.params["instructions"]
-            record = Record(
+            return Record(
                 id=f"{name}:{split}:{i if key is None else key}",
                 task_id=name,
                 input=Input(query=query, context={"state": state}),
@@ -29,7 +29,6 @@ class _Classification(Converter):
                 supervision=Supervision(has_hard_label=True, kind=question.type, labels=label),
                 provenance=provenance(ctx, self, split, i, digest or content_hash(state)),
             )
-            return record.model_dump(mode="json", exclude_none=True)
 
         return encode
 
@@ -40,7 +39,7 @@ class BoolQ(_Classification):
 
     name = "boolq"
 
-    def iter_split(self, ctx: ConverterContext, split: str):
+    def iter_records(self, ctx: ConverterContext, split: str):
         encode = self.encoder(ctx, split, Question(type="noul"))
         for i, row in enumerate(parquet_rows(ctx, split)):
             query = row["question"].strip()
@@ -59,7 +58,7 @@ class TextChoice(_Classification):
     name = "text_choice"
     pair = False
 
-    def iter_split(self, ctx: ConverterContext, split: str):
+    def iter_records(self, ctx: ConverterContext, split: str):
         p = ctx.entry.params
         names = split_labels(ctx, p["label_field"])
         texts = p.get("option_texts", {}) if self.pair else {}
@@ -101,7 +100,7 @@ class SST5(_Classification):
 
     name = "sst5"
 
-    def iter_split(self, ctx: ConverterContext, split: str):
+    def iter_records(self, ctx: ConverterContext, split: str):
         levels = [Option(id=str(i), text=t) for i, t in enumerate(ctx.entry.params["levels"])]
         encode = self.encoder(ctx, split, Question(type="score", levels=levels))
         path = ctx.raw_dir / f"{split}.jsonl"
@@ -119,7 +118,7 @@ class TextMultiLabel(_Classification):
 
     name = "text_multilabel"
 
-    def iter_split(self, ctx: ConverterContext, split: str):
+    def iter_records(self, ctx: ConverterContext, split: str):
         p = ctx.entry.params
         names = split_labels(ctx, p["labels_field"])
         candidates = [Option(id=n, text=humanize(n)) for n in names]

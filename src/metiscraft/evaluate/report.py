@@ -12,20 +12,16 @@ METRIC_ORDER = COUNTS + DECISIONS + ["nll", "brier", "brier_soft", "nll_soft", "
 
 
 def _fmt(name: str, value: Any) -> str:
-    if value is None:
+    if value is None or value != value:
         return "-"
-    if name in COUNTS:
-        return str(int(value))
-    return "-" if isinstance(value, float) and value != value else f"{value:.4f}"
+    return str(int(value)) if name in COUNTS else f"{value:.4f}"
 
 
 def render_report(header: dict[str, Any], results: dict[str, dict[str, dict[str, Any]]]) -> str:
     lines = [f"# MetisCraft report: {header['task']}", ""]
     settings = ["run", "dataset", "base", "readout", "finetune"]
     evidence = ["recipe_sha256", "resolved_config_sha256", "git", "calibration"]
-    for key in settings + evidence:
-        if header.get(key) is not None:
-            lines.append(f"- {key}: {header[key]}")
+    lines.extend(f"- {k}: {header[k]}" for k in settings + evidence if header.get(k) is not None)
     lines += [f"- {ECE_NOTE}", ""]
     for split, methods in results.items():
         lines += [f"## {split}", ""]

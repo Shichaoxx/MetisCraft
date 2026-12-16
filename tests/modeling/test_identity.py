@@ -50,6 +50,18 @@ def test_identity_survives_relocation_and_manifest_reordering(base, tmp_path):
     assert set(expected) == {"schema", "files", "sha256"}
 
 
+def test_binary_checksums_keep_identity_and_reject_self_reference(base):
+    expected = capture_identity(base)
+    sums = base / "SHA256SUMS"
+    entries = [line.split("  ", 1) for line in sums.read_text().splitlines()]
+    sums.write_text("".join(f"{digest.upper()} *{name}\n" for digest, name in entries))
+    assert capture_identity(base) == expected
+    with sums.open("a") as fh:
+        fh.write(f"{'0' * 64} *SHA256SUMS\n")
+    with pytest.raises(IntegrityError, match="cannot list itself"):
+        capture_identity(base)
+
+
 @pytest.mark.parametrize(
     "name", ["model.safetensors", "config.json", "tokenizer.json", "SOURCE.json"]
 )

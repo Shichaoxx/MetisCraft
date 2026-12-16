@@ -21,9 +21,8 @@ from metiscraft.modeling.prompts import Encoded, PromptBuilder
 def left_pad(seqs: Sequence[list[int]], pad_id: int):
     width = max(map(len, seqs))
     offsets = [width - len(seq) for seq in seqs]
-    ids = torch.tensor(
-        [[pad_id] * off + seq for off, seq in zip(offsets, seqs, strict=True)], dtype=torch.long
-    )
+    rows = [[pad_id] * n + seq if n else seq for n, seq in zip(offsets, seqs, strict=True)]
+    ids = torch.tensor(rows, dtype=torch.long)
     positions = torch.arange(width) - torch.tensor(offsets)[:, None]
     return ids, (positions >= 0).long(), positions.clamp_min(0), offsets
 
@@ -35,7 +34,12 @@ def _columns(rows: list[list]) -> torch.Tensor:
 
 
 def to_device(batch: dict[str, Any], device: torch.device) -> dict[str, Any]:
-    return {k: v.to(device) if torch.is_tensor(v) else v for k, v in batch.items()}
+    # 同一流内依次复制和前向，避免每个张量单独同步。Queue CUDA copies before the forward pass.
+    async_copy = torch.device(device).type == "cuda"
+    return {
+        k: v.to(device, non_blocking=async_copy) if torch.is_tensor(v) else v
+        for k, v in batch.items()
+    }
 
 
 class Collator:
@@ -50,13 +54,12 @@ class Collator:
         ordinal_sigma: float | None = None,
         completion: bool = False,
     ) -> None:
-        # Completion appends one code to the prompt; EOS is a target, not an input.
+        # 补全时输入追加答案码，EOS 仅作目标。Reserve the code, not EOS, in the input.
         self.builder = PromptBuilder(tokenizer, max_length - int(completion), readout.prompt)
         self.readout = readout
         self.train = train
         self.rng = random.Random(seed)
         self.ordinal_sigma = ordinal_sigma
-        # completion training appends the answer code; the model then predicts [code, EOS]
         self.completion = completion
         self.eos_id = tokenizer.eos_token_id
         pad = tokenizer.pad_token_id
@@ -82,7 +85,7 @@ class Collator:
         mask = torch.arange(max(sizes)) < torch.tensor(sizes)[:, None]
         batch: dict[str, Any] = {
             "mask": mask,
-            "kinds": [r.question.type for r in records],
+            "kinds": [e.kind for e in encoded],
             "ids": [r.id for r in records],
         }
         if self.readout.kind == "candidate_scalar" and self.readout.layout == "pairs":

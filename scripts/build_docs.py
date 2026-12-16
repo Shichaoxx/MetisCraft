@@ -395,6 +395,7 @@ def main():
                 PREFIX + "assets/site.css",
                 PREFIX + "assets/documentation.css",
                 PREFIX + "assets/home.css",
+                PREFIX + "assets/commands.css",
                 PREFIX + "assets/systemone.css",
                 PREFIX + "assets/cookbook-index.css",
                 PREFIX + "assets/katex/katex.min.css",
@@ -406,6 +407,7 @@ def main():
                 PREFIX + "assets/language-map.js",
                 PREFIX + "assets/documentation.js",
                 PREFIX + "assets/home.js",
+                PREFIX + "assets/commands.js",
                 PREFIX + "assets/systemone.js",
                 PREFIX + "assets/cookbook-index.js",
             ],
@@ -486,6 +488,7 @@ pymdownx.arithmatex.generic = true
             # 只在使用组件的页面加载对应资源。Load interactive features only where used.
             for asset, marker in (
                 ("home", "home-hero"),
+                ("commands", "data-commands"),
                 ("systemone", "systemone-lab"),
                 ("cookbook-index", "data-recipe-index"),
             ):

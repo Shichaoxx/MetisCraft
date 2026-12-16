@@ -6,27 +6,21 @@ hide:
 <div class="home-hero" markdown="1">
 <div class="home-intro" id="jevlike-模型工具包" markdown="1">
 
-<p class="home-eyebrow">决策模型研究与工具包 · 第二版预览</p>
+<p class="home-eyebrow">决策模型研究与工具包</p>
 
 # *Metis*
 
-同一条客服消息，模型要判断该交给哪个团队，也要判断是否需要紧急处理。从这条消息出发，可以读模型原理、查工具用法，也可以亲手跑一次实验。
+一张被盗的银行卡，两笔陌生扣款。模型读完这条消息，要从六个客服队列中选出一个，还要判断是否加急。
 
-<nav class="home-actions" aria-label="主要栏目">
-  <a href="jevlike/index.md"><strong lang="en">SystemOne</strong><span>模型研究</span></a>
-  <a href="metiscraft/index.md"><strong lang="en">MetisCraft</strong><span>开发手册</span></a>
-  <a href="cookbook/index.md"><strong lang="en">Cookbook</strong><span>实验与复现</span></a>
-</nav>
-
-[0.1.0 正式版](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.1.0) · [安装说明](installation.md)
+[读懂这次判断 →](cookbook/decision.md)　[安装 MetisCraft](installation.md)
 
 </div>
 <div class="home-specimen" markdown="1">
 
-## 从一条真实响应开始
+## 客服分流 · 实测响应
 
 <blockquote lang="en">My card was stolen this morning and there are two payments on it that I did not make.</blockquote>
-<p class="specimen-gloss">今早我的银行卡被盗，账单上多了两笔不是我本人消费的扣款。</p>
+<p class="specimen-gloss">今天早上我的卡被偷了，账单上有两笔钱不是我花的。</p>
 
 <svg class="choice-readout" viewBox="0 0 335 156" role="img" aria-label="模型从六个客服队列中选出了安全团队 security。"><use href="../visuals/figures/choice-readout.svg#readout"></use></svg>
 
@@ -37,7 +31,7 @@ hide:
 
 <div class="specimen-caption" markdown="1">
 
-消息为演示编写。两个判断均来自客服分流模型对这条消息的实测响应。[查看请求与响应](cookbook/decision.md)
+演示消息，模型实测。[查看请求与响应](cookbook/decision.md)
 
 </div>
 
@@ -47,6 +41,12 @@ hide:
 
 </div>
 </div>
+
+<nav class="home-actions" aria-label="主要栏目">
+  <a href="jevlike/index.md"><strong lang="en">SystemOne</strong><span>模型研究</span><small>比较四种读出，手算一次选择</small></a>
+  <a href="metiscraft/index.md"><strong lang="en">MetisCraft</strong><span>开发手册</span><small>检查配方、批量预测与分析误判</small></a>
+  <a href="cookbook/index.md"><strong lang="en">Cookbook</strong><span>实验与复现</span><small>试跑 CPU 教程，查找 12 份配方</small></a>
+</nav>
 
 ## SystemOne 的判断过程 { #理解计算机制 }
 
@@ -67,7 +67,7 @@ python -m pip install 'metiscraft[serve]==0.1.0'
 metiscraft init my-first-judge
 ```
 
-[继续运行 CPU 教程](cookbook/first-model.md) · [主线源码与正式版差异](metiscraft/index.md)
+[继续运行 CPU 教程](cookbook/first-model.md) · [主线源码与正式版差异](metiscraft/index.md) · [按文件选择命令](metiscraft/index.md#commands)
 
 ![一份配方：从封存输入到哈希绑定产物与受控服务](../visuals/figures/atlas-system-lifecycle.zh.svg)
 
@@ -85,11 +85,11 @@ metiscraft init my-first-judge
 
 ## 改写选项，模型还认得吗？ { #paired }
 
-同一批 959 条消息，保持用户原话不变，只调整选项。换一种说法，Tev1 读出答对的题数从 922 降到 833。试试重排或增加干扰项，看看三种读出怎样变化。
+固定 959 条消息，只改变候选项。改写后，Tev1 答对的题数从 922 降到 833。切换条件，比较三种读出。
 
 <div class="home-study" data-paired-results hidden></div>
 
-同一 Qwen3-0.6B-Base 上用 MetisCraft 重训，每种配方一个种子。提示和训练目标也有差异。[逐题对照与限制](../../recipes/banking77_jevlike/README.md)
+同一 Qwen3-0.6B-Base，各重训一次。提示和训练目标也有差异。[逐题对照与限制](../../recipes/banking77_jevlike/README.md) [查看三份重训配方 →](cookbook/index.md?evidence=paired#recipes)
 
 ## Tev1 4B 复现结果
 

@@ -6,7 +6,8 @@ so the stored scores sit on the data's own prior scale even when training reweig
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping
+from itertools import islice
 from typing import Any
 
 import torch
@@ -17,10 +18,33 @@ from metiscraft.modeling.prompts import choices_of
 from metiscraft.train.collate import Collator, to_device
 
 
+def batches(rows, batch_size: int):
+    """按需读取一批，兼容一次性输入。Read a bounded batch from any iterable."""
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
+        raise ValueError("batch_size must be a positive integer")
+    # CLI 或调用者已经切好的一批直接复用。Reuse pre-batched lists from callers.
+    if isinstance(rows, list) and 0 < len(rows) <= batch_size:
+        yield rows
+        return
+    source = iter(rows)
+    while batch := list(islice(source, batch_size)):
+        yield batch
+
+
+def record_fields(record: Record) -> dict[str, Any]:
+    """先验与模型按同一候选顺序对齐。Use the same option order for prior and model."""
+    return {
+        "id": record.id,
+        "task_id": record.task_id,
+        "kind": record.question.type,
+        "choice_ids": [c.id for c in choices_of(record)],
+    }
+
+
 @torch.no_grad()
 def predict(
     model: torch.nn.Module,
-    rows: Sequence[dict[str, Any] | Record],
+    rows: Iterable[dict[str, Any] | Record],
     collator: Collator,
     *,
     batch_size: int,
@@ -30,19 +54,14 @@ def predict(
     supervised: bool = True,
     offsets: Mapping[str, float] | None = None,
 ) -> list[dict[str, Any]]:
-    if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size <= 0:
-        raise ValueError("batch_size must be a positive integer")
     was_training = model.training
     if was_training:
         model.eval()
     use_bf16 = bf16 and device.type == "cuda"
     out: list[dict[str, Any]] = []
     try:
-        for start in range(0, len(rows), batch_size):
-            chunk = [
-                r if isinstance(r, Record) else Record.model_validate(r)
-                for r in rows[start : start + batch_size]
-            ]
+        for group in batches(rows, batch_size):
+            chunk = [r if isinstance(r, Record) else Record.model_validate(r) for r in group]
             batch = collator(chunk, targets=False)
             if usage is not None:
                 # 在 CPU 统计非填充位置，含每条候选序列。Count all unpadded pair rows on CPU.
@@ -55,13 +74,8 @@ def predict(
                 shifts = [offsets.get(rec.question.type, 0.0) for rec in chunk]
                 scores = scores - scores.new_tensor(shifts)[:, None]
             for rec, values in zip(chunk, scores.tolist(), strict=True):
-                entry: dict[str, Any] = {
-                    "id": rec.id,
-                    "task_id": rec.task_id,
-                    "kind": rec.question.type,
-                    "scores": values[: rec.target_size()],
-                    "choice_ids": [c.id for c in choices_of(rec)],
-                }
+                entry = record_fields(rec)
+                entry["scores"] = values[: rec.target_size()]
                 if supervised and rec.supervision is not None:
                     entry["target"] = target_vector(rec)
                     entry["labels"] = rec.supervision.labels

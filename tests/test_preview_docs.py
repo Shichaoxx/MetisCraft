@@ -17,7 +17,10 @@ PREFIX = "/review/metis/"
     [
         ("../..", "../../index.html"),
         ("../kev/#query", "../kev/index.html#query"),
-        (PREFIX + "zh/?view=lab#paired", "../../index.html?view=lab#paired"),
+        (
+            PREFIX + "zh/cookbook/?evidence=paired#recipes",
+            "../../cookbook/index.html?evidence=paired#recipes",
+        ),
         (PREFIX + "assets/a%20b.svg", "../../../assets/a%20b.svg"),
         ("#候选", "#候选"),
         ("https://github.com/Shichaoxx/MetisCraft", "https://github.com/Shichaoxx/MetisCraft"),
@@ -35,7 +38,6 @@ def test_preview_build_and_failed_refresh(tmp_path):
     assets = source / "assets"
     for path in (
         "assets/candidate-edit.js",
-        "assets/home.js",
         "examples/candidate-edit.json",
         "visuals/figures/choice-readout.svg",
     ):
@@ -56,6 +58,7 @@ def test_preview_build_and_failed_refresh(tmp_path):
         worker.write_text("self.test = true")
         (folder / "search.json").write_text('{"items":[{"location":"#paired"}]}')
         (folder / "index.html").write_text(
+            '<a href="cookbook/?evidence=paired#recipes">Cookbook</a>'
             f'<p class="home-eyebrow">Metis</p><a href="{PREFIX}{partner}/" hreflang="{partner}">'
             f'</a><svg><use href="{PREFIX}assets/docs/visuals/figures/choice-readout.svg#readout">'
             f'</use></svg><img data-metis-dark-src="{PREFIX}assets/night.png">'
@@ -66,21 +69,18 @@ def test_preview_build_and_failed_refresh(tmp_path):
     for lang, partner in [("zh", "en"), ("en", "zh")]:
         folder = output / lang
         home = (folder / "index.html").read_text()
-        interactive = (folder / "interactive.html").read_text()
-        assert 'href="interactive.html"' in home and 'href="index.html"' in interactive
-        assert f'href="../{partner}/interactive.html"' in interactive
+        assert [p.name for p in folder.glob("*.html")] == ["index.html"]
+        assert f'href="../{partner}/index.html" hreflang="{partner}"' in home
+        assert 'href="cookbook/index.html?evidence=paired#recipes"' in home
         assert '<g id="readout"' in home and "<use " not in home
         assert 'data-metis-dark-src="../assets/night.png"' in home
-        assert 'src="./preview-search.js"' in interactive
+        assert 'src="./preview-search.js"' in home
         assert "createObjectURL" in (folder / "preview-search.js").read_text()
         payload = (folder / "search.js").read_text().split("=", 1)[1].rstrip(";\n")
         assert json.loads(payload)["items"][0]["location"] == "index.html#paired"
     assert "url(data:font/woff2" in (output / "assets/katex/katex.min.css").read_text()
     assert "fetch(" not in (output / "assets/candidate-edit.js").read_text()
     assert "fetch(" in (assets / "candidate-edit.js").read_text()
-    assert "interactive.html" in (output / "assets/home.js").read_text()
-    assert not (source / "zh/interactive.html").exists()
-
     # 刷新遇到损坏的输入时，旧预览必须仍然可用。Preserve a working preview on failure.
     before = (output / "zh/index.html").read_bytes()
     (assets / "candidate-edit.js").write_text("")

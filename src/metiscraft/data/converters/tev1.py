@@ -26,12 +26,12 @@ class Tev1Records(Converter):
     name = "tev1"
     version = "2"
 
-    def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
+    def iter_records(self, ctx: ConverterContext, split: str) -> Iterator[Record]:
         build, _, part = split.rpartition("/")
         path = ctx.raw_dir / "data" / build / "records" / f"{part}.jsonl"
         for row in read_jsonl(path, ctx.max_rows):
             ctx.stats[f"{split} {row['source']}"] += 1
-            yield self.record(ctx, split, row).model_dump(mode="json", exclude_none=True)
+            yield self.record(ctx, split, row)
 
     def record(self, ctx: ConverterContext, split: str, row: dict[str, Any]) -> Record:
         letters = [o["label"] for o in row["options"]]

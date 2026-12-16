@@ -8,6 +8,20 @@
   <a href="../serving.md"><small>已有运行目录</small>加载产物并预测</a>
 </nav>
 
+## 用手头的文件选命令 { #commands }
+
+下面的命令适用于本轮 **0.2.0rc1 源码**。先在 CPU 教程目录准备输入。如果已有运行目录，把 `RUN` 设为它的路径。切换操作只会更新命令，页面不会执行程序。
+
+<div data-commands hidden></div>
+
+| 现有文件 | 要查什么 | 结果 |
+| --- | --- | --- |
+| `recipe.yaml` | `config check` 检查配方、数据和本地基座 | 数据版本、基座哈希和输出根目录 |
+| `artifact/` 和 `records.jsonl` | [按批量预测](../serving.md#streaming)，可调 `--batch-size` | 顺序与输入一致的 `predictions.jsonl` |
+| `eval/dev.predictions.jsonl` | [按类别查错](../serving.md#report)，无需加载权重 | `per_class` 和 `confusions`，含样本数和误判方向 |
+
+编辑器需要配方字段提示时，执行 `metiscraft config schema > recipe.schema.json`，把生成的 JSON Schema 关联到配方 YAML。跨字段约束和本地文件仍由 `config check` 验证。
+
 ## 安装与首次运行
 
 按[安装说明](../installation.md)选择环境。运行 `metiscraft --version` 核对安装包。使用源码时还要记录 `git rev-parse HEAD`，因为不同提交可能显示相同的包版本。

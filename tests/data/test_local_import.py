@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 
 import pytest
 import yaml
@@ -235,3 +236,86 @@ def test_null_choice_needs_observed_supervision(local_source):
     write_jsonl(manifest.parent / "train.jsonl", [choice])
     dataset = import_dataset(manifest, root)
     assert dataset.load("train")[0]["supervision"]["has_hard_label"] is True
+
+
+def test_import_streams_a_single_snapshot_and_hashes_each_input_once(local_source, monkeypatch):
+    from metiscraft.data import usage
+
+    manifest, root = local_source
+    train = row("train")
+    train["input"]["query"] = "第一行\u2028第二行"
+    train["provenance"] = {
+        "dataset": "external",
+        "converter": "manual",
+        "converter_version": "1",
+        "input_hash": "untrusted",
+    }
+    second = row("train", 1)
+    second["question"] = {"type": "noul"}
+    second["supervision"] = {"kind": "noul", "labels": False}
+    source = manifest.parent / "train.jsonl"
+    write_jsonl(source, [train, second])
+    before = source.read_bytes()
+
+    digests = []
+    compute = usage.record_input_hash
+
+    def traced(item):
+        digest = compute(item)
+        digests.append(digest)
+        return digest
+
+    monkeypatch.setattr(usage, "record_input_hash", traced)
+    dataset = import_dataset(manifest, root)
+    assert len(digests) == 5
+    assert (dataset.raw_dir / "train.jsonl").read_bytes() == before
+    assert dataset.meta()["judgment"] == ["choice", "noul"]
+    first, last = dataset.load("train")
+    assert first["input"] == train["input"]
+    assert first["provenance"]["input_hash"] == compute(train)
+    assert first["provenance"]["extra"]["imported_provenance"]["input_hash"] == "untrusted"
+    assert last["supervision"]["labels"] is False
+
+
+@pytest.mark.parametrize("splits", [{}, {"val": "train.jsonl"}, {"other": "train.jsonl"}])
+def test_local_role_names_are_strict(local_source, splits):
+    manifest, root = local_source
+    spec = yaml.safe_load(manifest.read_text())
+    spec["splits"] = splits
+    manifest.write_text(yaml.safe_dump(spec))
+    with pytest.raises(ValueError, match="splits"):
+        import_dataset(manifest, root)
+    assert not root.exists()
+
+
+def test_truncated_snapshot_discards_staging_and_allows_retry(local_source, monkeypatch):
+    manifest, root = local_source
+    source = manifest.parent / "train.jsonl"
+    write_jsonl(source, [row("train"), row("train", 1)])
+    copy = shutil.copyfile
+
+    def truncate(src, dst):
+        if src != source:
+            return copy(src, dst)
+        # 第一行仍是合法 JSON，解析本身无法发现缺失。The first row alone still parses.
+        dst.write_bytes(src.read_bytes().splitlines(keepends=True)[0])
+        return dst
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copyfile", truncate)
+        with pytest.raises(IntegrityError, match="train: copied snapshot"):
+            import_dataset(manifest, root)
+    assert not list((root / "own-data").iterdir())
+    assert len(import_dataset(manifest, root).load("train")) == 2
+
+
+def test_late_import_failure_discards_staging_and_allows_retry(local_source):
+    manifest, root = local_source
+    source = manifest.parent / "train.jsonl"
+    with source.open("a") as out:
+        out.write("\n{broken\n")
+    with pytest.raises(ValueError, match=r"train\.jsonl:3:"):
+        import_dataset(manifest, root)
+    assert not list((root / "own-data").iterdir())
+    write_jsonl(source, [row("train")])
+    assert import_dataset(manifest, root).verify() > 0

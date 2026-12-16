@@ -28,7 +28,7 @@ CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 python -m pytest
 
 ## 文档与审阅
 
-在安装了 `docs/requirements.txt` 的项目环境中运行以下命令。最后一步生成可直接打开的阅读版和交互版，分别位于 `build/preview/zh/index.html` 和 `build/preview/zh/interactive.html`。英文预览在对应的 `en` 目录。
+在安装了 `docs/requirements.txt` 的项目环境中运行以下命令。最后一步生成可直接打开的中文首页 `build/preview/zh/index.html` 和英文首页 `build/preview/en/index.html`。
 
 ```bash
 python scripts/build_docs.py

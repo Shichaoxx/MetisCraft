@@ -37,6 +37,13 @@
     }
     function render() {
       const mode = get("input[name=so-mode]:checked").value;
+      // 直接跳到相同读出的配方。Open the cookbook with this readout selected.
+      const recipes = get("[data-so-recipes]");
+      const modeLabel = get("input[name=so-mode]:checked + span").textContent;
+      recipes.textContent = copy("查找「" + modeLabel + "」配方 →", modeLabel + " recipes →");
+      const target = new URL(recipes.href);
+      target.searchParams.set("readout", mode === "token" ? "answer_token" : mode);
+      recipes.href = target;
       const options = ["security", "payments"];
       if (get("#so-swap").checked) options.reverse();
       if (get("#so-add").checked) options.push("cards");

@@ -33,6 +33,14 @@ def download_cache(data_root: Path) -> Path:
     return download_root(data_root) / "hf-cache"
 
 
+def copy_relative(root: Path, dest: Path, rel: Path | str) -> str:
+    """保留上游相对路径并复制实文件。Materialize files under their original names."""
+    target = dest / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / rel, target)
+    return Path(rel).as_posix()
+
+
 def fetch_raw(entry: DatasetEntry, data_root: Path, raw_dir: Path) -> list[str] | FetchResult:
     """Download the files listed in the registry entry and copy them into ``raw_dir``.
 
@@ -57,15 +65,10 @@ def fetch_raw(entry: DatasetEntry, data_root: Path, raw_dir: Path) -> list[str] 
             cache_dir=download_cache(data_root),
         )
     )
-    copied = []
-    for path in sorted(snapshot.rglob("*")):
-        rel = path.relative_to(snapshot)
-        if path.is_dir() or rel.parts[0].startswith("."):
-            continue
-        dest = raw_dir / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(path.resolve(), dest)
-        copied.append(rel.as_posix())
+    paths = (p.relative_to(snapshot) for p in sorted(snapshot.rglob("*")) if not p.is_dir())
+    copied = [
+        copy_relative(snapshot, raw_dir, rel) for rel in paths if not rel.parts[0].startswith(".")
+    ]
     if not copied:
         raise RuntimeError(f"{entry.name}: nothing matched {entry.files} at {entry.revision}")
     return copied

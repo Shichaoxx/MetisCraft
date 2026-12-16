@@ -10,6 +10,7 @@ Check the package with `metiscraft --version`. For a source install, also record
 | Use case | Release 0.1.0 | Source 0.2.0rc1 |
 |---|---|---|
 | Configuration and prediction | `config show`, JSONL batch prediction | Adds [preflight checks](training.md#preflight), [streaming prediction](serving.md#streaming) and corrects independent candidate token counts |
+| Recipes and evaluation | Resolved recipes and aggregate metrics | Adds [JSON Schema](metiscraft/index.md#commands), adjustable batch size and [per-class reports](serving.md#report) |
 | Base readouts | Answer token, scalar `list` and `pairs` | All original readouts |
 | Independent candidates and pointers | Plain scalar `pairs` | Adds the JevForge prompt and Kev pointer head for text choice questions |
 | Banking77 | Original `rev-18469841` | `rev-18469841-calib-v2` excludes two calibration messages duplicated in test |

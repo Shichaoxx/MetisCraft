@@ -76,16 +76,6 @@ def offline_assets(assets: Path) -> None:
     if count != 1:
         raise ValueError("Candidate exercise changed, check offline loading")
     candidate.write_text(script, "utf-8")
-    home = assets / "home.js"
-    switch = 'new URLSearchParams(location.search).get("view") === "lab"'
-    script = home.read_text("utf-8")
-    if switch not in script:
-        raise ValueError("Missing interactive homepage switch")
-    home.write_text(
-        script.replace(switch, switch + ' || location.pathname.endsWith("/interactive.html")'),
-        "utf-8",
-    )
-
     # 本地字体受同源限制。Inline KaTeX fonts so they also work under file:.
     css = assets / "katex/katex.min.css"
 
@@ -110,7 +100,7 @@ def render(root: Path) -> None:
     group = sprite[sprite.index('<g id="readout"') : sprite.rindex("</svg>")]
     for lang in ("en", "zh"):
         offline_search(root / lang)
-    for page in list(root.rglob("*.html")):
+    for page in root.rglob("*.html"):
         source = page.relative_to(root).as_posix()
         html = page.read_text("utf-8")
         html = LINK.sub(
@@ -136,18 +126,10 @@ def render(root: Path) -> None:
                 flags=re.S,
             )
         if source in ("zh/index.html", "en/index.html"):
-            # 浏览器限制跨文件 SVG 引用。Inline the original SVG group for both previews.
+            # 浏览器限制跨文件 SVG 引用。Inline the original SVG group on each home page.
             html = re.sub(
                 r'<use href="[^"]*/choice-readout.svg#readout"></use>', lambda _: group, html
             )
-            zh = source.startswith("zh")
-            other = "切换到交互版" if zh else "Interactive preview"
-            back = "切换到阅读版" if zh else "Reading preview"
-            eyebrow = '<p class="home-eyebrow">'
-            lab = html.replace(eyebrow, eyebrow + f'<a href="index.html">{back}</a> · ')
-            lab = re.sub(r'index\.html(" hreflang=)', r"interactive.html\1", lab)
-            page.with_name("interactive.html").write_text(lab, "utf-8")
-            html = html.replace(eyebrow, eyebrow + f'<a href="interactive.html">{other}</a> · ')
         page.write_text(html, "utf-8")
 
 
@@ -162,7 +144,9 @@ def preview(site: Path, output: Path) -> None:
     ):
         raise ValueError("The source site and preview must be separate")
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
-        stage = shutil.copytree(site, Path(temp) / "next")
+        # 跨共享盘复制只需内容，避免同步文件系统专有的扩展属性。
+        # Copy content only, without filesystem-specific metadata.
+        stage = shutil.copytree(site, Path(temp) / "next", copy_function=shutil.copyfile)
         render(stage)
         (stage / MARKER).touch()
         old = Path(temp) / "previous"
@@ -179,5 +163,4 @@ def preview(site: Path, output: Path) -> None:
 if __name__ == "__main__":
     preview(BUILD / "documentation/site", BUILD / "preview")
     for language in ("zh", "en"):
-        for name in ("index.html", "interactive.html"):
-            print((BUILD / "preview" / language / name).as_uri())
+        print((BUILD / "preview" / language / "index.html").as_uri())

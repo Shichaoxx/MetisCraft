@@ -2,10 +2,11 @@
 
 ## 0.2.0rc1 — Metis V2 候选版，尚未发布
 
-- 可用 `metiscraft config check recipe.yaml` 预先检查配方、数据封存和本地底座身份。
-- 混合 JSONL 按顺序分批预测，写入失败保留原文件。服务按请求内全部序列的非填充 token 计量。
-- 推理复用提示片段，跳过无用的训练标签和词表投影。
-- 新增 SystemOne 交互式读出导览、MetisCraft 手册和双语配方索引。安装说明仍指向已发布的 0.1.0。
+- 用 `metiscraft config schema` 导出编辑器可读的配方字段，用 `config check` 预检数据与本地基座。
+- 本地导入逐行处理暂存快照。批量预测与评测支持 `--batch-size`，Python 的 `Predictor.iter_records` 可处理一次性迭代器。写文件失败保留旧结果。
+- 新增 `metiscraft report`，从已保存的评测记录生成逐类指标与常见误判。原有 `metrics.json` 格式保持兼容。
+- 基座与数据共用文件校验。推理复用静态候选和答案码，跳过无用的训练标签和词表投影。服务计入请求中全部序列的非填充 token。
+- Metis 首页从客服分流案例进入 SystemOne、MetisCraft 和 Cookbook 三个栏目。读出实验可跳到匹配的配方，开发手册提供可复制的命令。正式版安装说明仍指向 0.1.0。
 
 ## 0.1.0 — 2026-11-25
 
