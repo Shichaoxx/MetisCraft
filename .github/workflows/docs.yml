@@ -3,6 +3,10 @@ name: documentation
 on:
   # 手动发布前复用 CI 校验。Run the CI checks before manual publication.
   workflow_dispatch:
+  # 仅从已验证提交发布本次页面。Trigger this deployment from the verified parent only.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/docs.yml']
 
 permissions:
   contents: read
@@ -13,6 +17,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.before == 'd7ccbdcd05ab8090c67236ca879815295be3278a'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
