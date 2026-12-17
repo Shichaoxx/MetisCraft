@@ -49,20 +49,18 @@ class Question(_Strict):
     @model_validator(mode="after")
     def _check(self) -> Question:
         kind = self.type
+        _require(kind == "choice" or self.options is None, f"a {kind} question takes no options")
         if kind == "choice":
             options, limit = self.options or [], MAX_CHOICE_OPTIONS
             _require(bool(options), "a choice question needs options")
             _require(len(options) <= limit, f"a choice question takes at most {limit} options")
             if NULL_OPTION_ID in _unique_ids(options, "option"):
                 raise ValueError(f"option id {NULL_OPTION_ID!r} is reserved for the null answer")
-        elif self.options is not None:
-            raise ValueError(f"a {kind} question takes no options")
+        _require(kind == "score" or self.levels is None, f"a {kind} question takes no levels")
         if kind == "score":
             levels, limit = self.levels or [], MAX_SCORE_LEVELS
             _require(1 <= len(levels) <= limit, f"a score question needs 1-{limit} levels")
             _unique_ids(levels, "level")
-        elif self.levels is not None:
-            raise ValueError(f"a {kind} question takes no levels")
         if self.criteria is not None and kind != "noul":
             raise ValueError("criteria are only for noul; choice and score carry options or levels")
         _require(not self.allow_null or kind == "choice", "allow_null is only for choice")
@@ -72,6 +70,11 @@ class Question(_Strict):
 class Input(_Strict):
     query: str
     context: dict[str, Any] | None = None
+
+    @classmethod
+    def _from_state(cls, query: str, state: Any) -> Input:
+        """统一保留原始状态的结构。Keep the original state structure across converters."""
+        return cls(query=query, context={"state": state})
 
 
 class Group(_Strict):
@@ -131,11 +134,11 @@ class Record(_Strict):
     @model_validator(mode="after")
     def _check(self, info: ValidationInfo) -> Record:
         q, sup = self.question, self.supervision
-        if q.type == "multi_label":
+        multi = q.type == "multi_label"
+        _require(multi or self.candidates is None, "candidates are only for multi_label questions")
+        if multi:
             _require(bool(self.candidates), "a multi_label question needs candidates")
             candidate_ids = _unique_ids(self.candidates or [], "candidate")
-        elif self.candidates is not None:
-            raise ValueError("candidates are only for multi_label questions")
         if sup is None:
             return self
         _require(sup.kind == q.type, "supervision.kind must equal question.type")
@@ -156,8 +159,8 @@ class Record(_Strict):
             if soft is None or labels is not None:
                 raise ValueError("has_hard_label=false requires soft and no hard label")
         elif labels is None:
-            if not q.allow_null and (soft is None or sup.has_hard_label is True):
-                raise ValueError("supervision needs labels or soft")
+            soft_only = soft is not None and sup.has_hard_label is None
+            _require(q.allow_null or soft_only, "supervision needs labels or soft")
         elif q.type == "noul":
             _require(isinstance(labels, bool), "noul labels must be true or false")
         elif q.type == "choice":
@@ -168,7 +171,7 @@ class Record(_Strict):
             if isinstance(labels, bool) or not isinstance(labels, int):
                 raise ValueError("score labels must be a level index")
             _require(0 <= labels < self.target_size(), f"score label {labels} is out of range")
-        elif q.type == "multi_label":
+        elif multi:
             if not isinstance(labels, list) or any(not isinstance(x, str) for x in labels):
                 raise ValueError("multi_label labels must be a list of candidate ids")
             if unknown := set(labels) - candidate_ids:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import string
 from itertools import cycle, islice
 from pathlib import Path
+from typing import Any
 
 import torch
 from tokenizers import Tokenizer, models, pre_tokenizers
@@ -21,8 +22,8 @@ def records():
     options = [{"id": label, "text": text} for label, text, _ in CASES]
     for index, (label, _, state) in enumerate(cycle(CASES)):
         key = f"case-{index}"
-        context = {"state": f"{state} case {index}"}
-        row = dict(id=key, task_id="quickstart", input=dict(query=QUERY, context=context))
+        source = dict(query=QUERY, context={"state": f"{state} case {index}"})
+        row: dict[str, Any] = dict(id=key, task_id="quickstart", input=source)
         row.update(question=dict(type="choice", options=options), group={"id": key})
         row["supervision"] = dict(kind="choice", labels=label)
         yield row
@@ -48,13 +49,12 @@ def main() -> None:
     # 左填充由 load_tokenizer 在加载时设置，保持 v1 的文件摘要。Set left padding on load.
     fast = PreTrainedTokenizerFast(tokenizer_object=tokenizer, **special)
     # 微型网络固定层数及注意力维度。Fix layer sizes and attention geometry for v1.
-    layers = dict(hidden_size=32, intermediate_size=64, num_hidden_layers=2)
-    attention = dict(num_attention_heads=4, num_key_value_heads=2, head_dim=8)
-    tokens = dict(vocab_size=len(fast), max_position_embeddings=256, tie_word_embeddings=False)
-    config = Qwen3Config(**layers, **attention, **tokens)
-    Qwen3ForCausalLM(config).float().cpu().save_pretrained(base)
+    model: dict[str, Any] = dict(hidden_size=32, intermediate_size=64, num_hidden_layers=2)
+    model.update(num_attention_heads=4, num_key_value_heads=2, head_dim=8)
+    model.update(vocab_size=len(fast), max_position_embeddings=256, tie_word_embeddings=False)
+    Qwen3ForCausalLM(Qwen3Config(**model)).float().cpu().save_pretrained(base)
     fast.save_pretrained(base)
-    source = dict(channel="synthetic", repo="metiscraft/quickstart-tiny-qwen3")
+    source: dict[str, Any] = dict(channel="synthetic", repo="metiscraft/quickstart-tiny-qwen3")
     source.update(revision="random-seed-42-v1", seed=42)
     source["purpose"] = "CPU engineering smoke test; not a pretrained model"
     write_json(base / "SOURCE.json", source)

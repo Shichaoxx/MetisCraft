@@ -91,7 +91,7 @@ class DecisionModel(nn.Module):
             # Project selected rows only for plain linear inference without adapters or hooks.
             inference = not (torch.is_grad_enabled() or self.training)
             if inference and _plain_linear(head, h.device) and codes.numel() <= 1024:
-                weights = head.weight.index_select(0, codes.flatten()).view(*codes.shape, -1)
+                weights = nn.functional.embedding(codes, head.weight)
                 z = torch.bmm(weights, h[:, -1, :, None]).squeeze(-1).float()
             else:
                 z = head(h[:, -1]).float().gather(1, codes)

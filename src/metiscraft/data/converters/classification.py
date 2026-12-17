@@ -20,7 +20,7 @@ class _Classification(Converter):
         def encode(i, state, label, *, query=None, digest=None, key=None):
             query = ctx.entry.params["instructions"] if query is None else query
             rid = f"{name}:{split}:{i if key is None else key}"
-            source = Input(query=query, context={"state": state})
+            source = Input._from_state(query, state)
             sup = Supervision(has_hard_label=True, kind=question.type, labels=label)
             origin = common.provenance(ctx, self, split, i, digest or content_hash(state))
             return make_record(id=rid, input=source, supervision=sup, provenance=origin)

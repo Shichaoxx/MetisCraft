@@ -1,11 +1,13 @@
 """覆盖可变候选、温度分组和报告格式。Guard ragged choices, calibration and reports."""
 
+import numpy as np
 import pytest
 import torch
 
 from metiscraft import calibrate
 from metiscraft.evaluate.metrics import (
     ECE_NOTE,
+    binary_auc,
     evaluate,
     evaluate_methods,
     macro_f1,
@@ -41,6 +43,12 @@ def test_methods_share_targets_only_within_each_row():
         assert results[name] == evaluate(rows, calibration)
         assert results[name]["choice"]["accuracy"] == 1.0
     assert results["prior"]["choice"]["accuracy"] == 0.0
+
+
+def test_binary_auc_excludes_masked_labels_from_class_counts():
+    """缺失标签不计入负例。Keep masked labels out of the negative count."""
+    labels = np.ma.array([1, 0, 0], mask=[False, False, True])
+    assert binary_auc(np.array([0.7, 0.2, 0.9]), labels) == 1.0
 
 
 def test_f1_includes_classes_seen_on_only_one_side():

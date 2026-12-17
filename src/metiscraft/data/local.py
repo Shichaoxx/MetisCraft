@@ -81,8 +81,7 @@ def import_dataset(manifest_path: Path, data_root: Path) -> DatasetVersion:
                     insort(judgments, rec.question.type)
                 row = rec.model_dump(**dump)
                 original = row.pop("provenance", None)
-                info: dict[str, Any] = dict(origin, split=role, index=i)
-                info["input_hash"] = isolation.add(role, row)
+                info = dict(origin, split=role, index=i, input_hash=isolation.add(role, row))
                 info["label_form"] = "soft" if "soft" in row["supervision"] else "hard"
                 info["extra"] = {"imported_provenance": original} if original else {}
                 row["provenance"] = Provenance(**info).model_dump(**dump)

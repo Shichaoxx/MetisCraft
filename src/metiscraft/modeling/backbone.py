@@ -41,7 +41,7 @@ def apply_finetune(model: nn.Module, ft: FinetuneConfig) -> nn.Module:
     if ft.kind == "lora":
         from peft import LoraConfig, get_peft_model
 
-        adapter = dict(r=ft.r, lora_alpha=ft.alpha, lora_dropout=ft.dropout)
+        adapter: dict[str, Any] = dict(r=ft.r, lora_alpha=ft.alpha, lora_dropout=ft.dropout)
         config = LoraConfig(**adapter, target_modules=ft.targets, task_type="CAUSAL_LM")
         return get_peft_model(model, config)
     if ft.kind == "frozen":

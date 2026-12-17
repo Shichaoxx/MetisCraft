@@ -90,7 +90,7 @@ def prepare_dataset(
             validate_split_isolation(roles)
         if report:
             manifests["dedup_report.json"] = report
-        source = {"hf": entry.repo if entry.hf else None}
+        source: dict[str, Any] = {"hf": entry.repo if entry.hf else None}
         if entry.git:
             source["git"] = entry.git
         source.update(revision=entry.revision, config=entry.config, files=fetched.files)

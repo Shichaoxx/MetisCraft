@@ -78,7 +78,7 @@ def _start_run(runs_root: Path, raw_recipe: Recipe, recipe: Recipe, dv: DatasetV
     write_json(run / "data.json", dict(ident, root=str(dv.root), manifests=hashes))
     dataset = dict(ident, license=info.get("license"), terms=list(info.get("terms") or []))
 
-    # 运行记录和封存产物使用相同的配方摘要。Reuse both configuration digests in the artifact.
+    # 运行记录和封存产物使用相同的配方摘要。Reuse the snapshot digests in the artifact.
     source: dict[str, Any] = dict(dataset=dataset, recipe_sha256=raw_sha)
     source["resolved_config_sha256"] = resolved_sha
     return run, config, source
@@ -107,10 +107,9 @@ def run_recipe(recipe: Recipe, *, model_factory=build_model) -> Path:
         summary: dict[str, Any] = {"steps": 0}
         if train_rows and any(p.requires_grad for p in model.parameters()):
             # 训练专用的编码选项与评测隔离。Keep training-only encoding options local.
-            encoding: dict[str, Any] = dict(train=True, seed=train.seed)
+            sigma = objective.ordinal_sigma if objective.kind == "ordinal_soft" else None
+            encoding: dict[str, Any] = dict(train=True, seed=train.seed, ordinal_sigma=sigma)
             encoding["completion"] = objective.kind == "completion"
-            if objective.kind == "ordinal_soft":
-                encoding["ordinal_sigma"] = objective.ordinal_sigma
             collator = Collator(tokenizer, recipe.readout, recipe.model.max_length, **encoding)
             options: dict[str, Any] = dict(device=device, log_path=run / "train_log.jsonl")
             if world > 1:

@@ -107,8 +107,7 @@ def serve_inputs(
 
     inputs = entry.params["build"].get("inputs", {})
     record: dict[str, Any] = {"datasets": {}, "tokenizers": {}}
-    config: dict[str, Any] = {kind: {} for kind in record}
-    config["cache_dir"] = str(work / "datasets-cache")
+    config: dict[str, Any] = dict({k: {} for k in record}, cache_dir=str(work / "datasets-cache"))
     for repo, name in inputs.get("datasets", {}).items():
         dep = get_entry(name)
         _check(dep.repo == repo, f"{entry.name}: input {repo} maps to {name}, which is {dep.repo}")
@@ -207,9 +206,8 @@ def build(
     steps = [list(map(str, step)) for step in spec["steps"]]
     run_steps(steps, tree, config_path, log_path)
     result = dict(steps=list(map(" ".join, steps)), inputs=inputs, environment=environment())
-    result["verified"] = verify_outputs(source, tree, spec["verify"])
-    result["log"] = log_path.read_text(encoding="utf-8")
-    return result
+    verified = verify_outputs(source, tree, spec["verify"])
+    return dict(result, verified=verified, log=log_path.read_text("utf-8"))
 
 
 def fetch_build(entry: DatasetEntry, data_root: Path, raw_dir: Path):

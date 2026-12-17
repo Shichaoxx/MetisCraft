@@ -48,7 +48,7 @@ def eval_first_filter(
         "drop training rows whose group appears in an evaluation set",
         "drop every training row of a group with a hit",
     ]
-    report = dict(hash_version=HASH_VERSION, rules=rules)
+    report: dict[str, Any] = dict(hash_version=HASH_VERSION, rules=rules)
     report["eval_rows"] = {role: len(rows) for role, rows in eval_sets.items()}
     report.update(train_before=len(train), train_after=len(kept))
     report.update(hits_same_input=same_input, hits_same_group=same_group)

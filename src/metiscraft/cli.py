@@ -26,7 +26,7 @@ def _positive_int(value: str) -> int:
 def _cmd_recipe(args: argparse.Namespace) -> None:
     from metiscraft.config import Recipe, load_recipe
 
-    if getattr(args, "config_command", None) == "schema":
+    if args.command == "config" and args.config_command == "schema":
         return print(json.dumps(Recipe.model_json_schema(), indent=2))
 
     recipe = load_recipe(args.recipe, args.overrides)
@@ -57,8 +57,8 @@ def _cmd_data(args: argparse.Namespace) -> None:
     from metiscraft.config import Paths, require_path, resolve_paths
     from metiscraft.data import local, prepare, registry, store
 
-    paths = resolve_paths(Paths(data_root=args.data_root))
-    if args.data_command == "list":
+    command, paths = args.data_command, resolve_paths(Paths(data_root=args.data_root))
+    if command == "list":
         line = "{:24} {:9} {:24} {:16} {}".format
         print(line("name", "tier", "judgment", "converter", "prepared"))
         for name, entry in registry.load_registry().items():
@@ -66,7 +66,7 @@ def _cmd_data(args: argparse.Namespace) -> None:
             fields = name, entry.tier, ",".join(entry.judgments), entry.converter or "(v0.2)"
             print(line(*fields, ", ".join(v.version for v in versions) or "-"))
         return
-    command, root = args.data_command, require_path(paths, "data_root")
+    root = require_path(paths, "data_root")
     if command == "prepare":
         dv = prepare.prepare_dataset(args.name, root, max_rows=args.max_rows)
     elif command == "import":
@@ -99,8 +99,7 @@ def _cmd_inference(args: argparse.Namespace) -> None:
         options.update(version=args.version, splits=args.split, max_eval=args.max_eval)
         options.update(batch_size=args.batch_size or DEFAULT_BATCH_SIZE, output_dir=args.output_dir)
         results = evaluate_artifact(args.artifact, args.dataset, **options)
-        header = {"task": f"{args.dataset} evaluated with {args.artifact}"}
-        print(render_report(header, results))
+        print(render_report({"task": f"{args.dataset} evaluated with {args.artifact}"}, results))
         if args.output:
             _emit(args.output, [results])
         return

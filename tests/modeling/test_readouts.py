@@ -293,3 +293,24 @@ def test_code_cache_is_local_and_state_not_cached(monkeypatch):
         assert answer.codes == tok.convert_tokens_to_ids(labels)
         assert builder.answer_token(record) == answer
         assert all(calls.count(label) == 1 for label in labels)
+
+
+def test_answer_cache_tracks_option_edits_and_returns_independent_lists():
+    """选项变动必须重新编码，调用方修改不得污染缓存。Keep edits and results isolated."""
+    tokenizer = tiny_tokenizer()
+    builder = PromptBuilder(tokenizer, 256)
+    record = Record.model_validate(choice_row(0))
+    original = builder.answer_token(record)
+    result = builder.answer_token(record)
+    result.codes.clear()
+    result.input_ids.clear()
+    assert builder.answer_token(record) == original
+    options = record.question.options
+    options[0].text = "red"
+    renamed = builder.answer_token(record)
+    assert renamed != original
+    assert renamed == PromptBuilder(tokenizer, 256).answer_token(record)
+    options.reverse()
+    reordered = builder.answer_token(record)
+    assert reordered != renamed
+    assert reordered == PromptBuilder(tokenizer, 256).answer_token(record)

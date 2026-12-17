@@ -106,8 +106,8 @@ def build_codebook(tokenizer, k: int) -> list[tuple[str, int]]:
 
 
 def _required_code(tokenizer, word: str, label: str) -> tuple[str, int]:
-    tid = single_token_id(tokenizer, word)
-    _require(tid is not None, f"{label} is not a single token for this tokenizer")
+    if (tid := single_token_id(tokenizer, word)) is None:
+        raise ValueError(f"{label} is not a single token for this tokenizer")
     return word, tid
 
 
@@ -134,13 +134,22 @@ class Encoded:
     pairs: list[list[int]] = field(default_factory=list)  # ③ pairs: one sequence per target
 
 
+def _answer_tail(encode, score, labels, names):
+    """缓存完整的选项段和回答提示。Cache the combined option and answer segments."""
+    title = "Levels" if score else "Options"
+    answer = "number of one level" if score else "code of one option"
+    lines = "".join(f"\n{c}: {name}" for c, name in zip(labels, names, strict=True))
+    return encode(f"\n\n{title}:{lines}") + encode(f"\n\nAnswer with the {answer}.\nAnswer:\n")
+
+
 class PromptBuilder:
     def __init__(self, tokenizer, max_length: int, prompt: PromptConfig | None = None) -> None:
         self.tok = tokenizer
         # 缓存随分词器实例释放，不缓存请求正文。Cache codes and static options, never states.
-        self._codes = lru_cache(32)(lambda build, *args: build(tokenizer, *args))
         self._ids = partial(tokenizer.encode, add_special_tokens=False)
         self._static = lru_cache(256)(self._ids)
+        self._codes = lru_cache(32)(lambda book, *n: tuple(zip(*book(tokenizer, *n), strict=True)))
+        self._tail = lru_cache(64)(partial(_answer_tail, self._static))
         self.max_length, self.prompt = max_length, prompt or PromptConfig()
         self.kev_markers: tuple[int, ...] = ()
         if self.prompt.style == "kev":
@@ -168,14 +177,7 @@ class PromptBuilder:
         return with_tail
 
     def _check_length(self, record: Record, length: int, label: str) -> None:
-        if length > self.max_length:
-            raise ValueError(f"{record.id}: {label} {length} tokens > max_length")
-
-    def _labeled(self, record: Record, codebook):
-        """两个模板共用标签和读出 ID。Share labels and output token IDs across templates."""
-        choices = choices_of(record)
-        labels, tokens = zip(*self._codes(codebook, len(choices)), strict=True)
-        return zip(labels, choices, strict=True), list(tokens)
+        _require(length <= self.max_length, f"{record.id}: {label} {length} tokens > max_length")
 
     def answer_token(self, record: Record) -> Encoded:
         kind = record.question.type
@@ -183,23 +185,21 @@ class PromptBuilder:
         if self.prompt.style == "chat_json":
             return self.chat_json(record)
         if kind == "noul":
-            codes = [token for _, token in self._codes(yes_no_codes)]
+            _, codes = self._codes(yes_no_codes)
             tail = self._static("\n\nAnswer yes or no.\nAnswer:\n")
         else:
-            score = kind == "score"
-            options, codes = self._labeled(record, level_codes if score else build_codebook)
-            header = "\n\nLevels:" if score else "\n\nOptions:"
-            answer = "number of one level" if score else "code of one option"
-            lines = "".join(f"\n{code}: {option_label(o)}" for code, o in options)
-            suffix = f"\n\nAnswer with the {answer}.\nAnswer:\n"
-            tail = self._static(header + lines) + self._static(suffix)
-        return Encoded(self._prefix(record)(tail), kind, codes=codes)
+            score, choices = kind == "score", choices_of(record)
+            labels, codes = self._codes(level_codes if score else build_codebook, len(choices))
+            tail = self._tail(score, labels, tuple(map(option_label, choices)))
+        return Encoded(self._prefix(record)(tail), kind, codes=list(codes))
 
     def chat_json(self, record: Record) -> Encoded:
         """The chat_json layout; the whole prompt is rendered once, so it is never truncated."""
         if record.question.type not in ("choice", "score"):
             raise ValueError(f"{record.id}: the chat_json prompt takes choice and score questions")
-        options, codes = self._labeled(record, build_codebook)
+        choices = choices_of(record)
+        labels, codes = self._codes(build_codebook, len(choices))
+        options = zip(labels, choices, strict=True)
         context = record.input.context or {}
         payload: dict[str, Any] = {"state": context["state"]} if "state" in context else {}
         payload["question"] = record.input.query
@@ -209,7 +209,7 @@ class PromptBuilder:
         chat = dict(tokenize=False, add_generation_prompt=True, enable_thinking=False)
         ids = self._ids(self.tok.apply_chat_template(messages, **chat))
         self._check_length(record, len(ids), "the prompt needs")
-        return Encoded(ids, record.question.type, codes=codes)
+        return Encoded(ids, record.question.type, codes=list(codes))
 
     def candidate_list(self, record: Record, order: Iterable[int] | None = None) -> Encoded:
         """List layout; ``order`` permutes candidates in the prompt, positions stay aligned
@@ -251,18 +251,17 @@ class PromptBuilder:
     def kev(self, record: Record, order: Iterable[int] | None = None) -> Encoded:
         state = self._choice_state(record, "Kev")
         _require(isinstance(state, str), f"{record.id}: the Kev prompt requires a text state")
-        state_id, question_id, open_id, close_id, decide_id = self.kev_markers
+        start, question, open_id, close_id, decision = self.kev_markers
 
-        def user_ids(text: str, encode=self._ids) -> list[int]:
-            # 字面标记属于文本，不可变成分隔符。Keep literal markers as text.
-            return encode(KEV_CONTROL.sub(r"<¦\1¦>", text))
+        # 字面标记属于文本，不可变成分隔符。Keep literal markers as text.
+        escape = partial(KEV_CONTROL.sub, r"<¦\1¦>")
 
         def segment(option: Option) -> list[int]:
             label = f"{option.id}: {option.text}" if option.text else option.id
-            return [open_id, *user_ids(label, self._static), close_id]
+            return [open_id, *self._static(escape(label)), close_id]
 
-        ids = [state_id, *user_ids(state), question_id, *user_ids(record.input.query)]
+        ids = [start, *self._ids(escape(state)), question, *self._ids(escape(record.input.query))]
         positions = _append_options(ids, record, order, segment)
-        ids.append(decide_id)
+        ids.append(decision)
         self._check_length(record, len(ids), "the Kev prompt needs")
         return Encoded(ids, "choice", positions=positions)

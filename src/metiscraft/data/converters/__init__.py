@@ -16,6 +16,8 @@ from metiscraft.data.contract import Record
 from metiscraft.data.registry import DatasetEntry
 from metiscraft.registry import Registry
 
+_Labels = dict[str, list[str]]
+
 
 @dataclass
 class ConverterContext:
@@ -23,9 +25,7 @@ class ConverterContext:
     raw_dir: Path
     max_rows: int | None = None
     stats: Counter = field(default_factory=Counter)
-    _labels: dict[str, list[str]] = field(
-        default_factory=dict, init=False, repr=False, compare=False
-    )
+    _labels: _Labels = field(default_factory=dict, init=False, repr=False, compare=False)
 
 
 class Converter:

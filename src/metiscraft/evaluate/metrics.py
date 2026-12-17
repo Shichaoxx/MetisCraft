@@ -49,8 +49,7 @@ def macro_f1(gold: Sequence[int], pred: Sequence[int]) -> float:
     """按金标和预测的并集计算宏 F1。Include every class observed on either side."""
     # 分母为两侧计数之和，避免逐类别重复扫描。Count both sides in one pass.
     totals = Counter(gold) + Counter(pred)
-    hits = Counter(g for g, p in zip(gold, pred, strict=True) if g == p)
-    return _macro(hits, totals)
+    return _macro(Counter(g for g, p in zip(gold, pred, strict=True) if g == p), totals)
 
 
 def _macro(hits, totals):
@@ -84,11 +83,12 @@ class _Loss:
         self.n = self.events = 0
         self.nll = self.brier = 0.0
 
-    def flush(self, categorical):
+    def flush(self, categorical, pack=np.concatenate):
+        # 二值题直接转换标量，变宽候选分别拼接。Pack scalars directly and flatten ragged rows.
         probs, targets = zip(*self.rows, strict=True)
         self.rows.clear()
-        p = np.clip(np.concatenate(probs, dtype=float), EPS, 1 - EPS)
-        y = np.concatenate(targets, dtype=float)
+        p = np.clip(pack(probs, dtype=float), EPS, 1 - EPS)
+        y = pack(targets, dtype=float)
         self.n += len(probs)
         self.events += len(probs) if categorical else p.size
         self.nll -= float((y * np.log(p)).sum())
@@ -122,7 +122,7 @@ class _Stats:
         if known is None:
             self.unknown += 1
         elif known is True and kind == "noul":
-            self.hard.rows.append(([q[0]], [row["labels"]]))
+            self.hard.rows.append((q[0], row["labels"]))
         elif known is True:
             ids = tuple(row["choice_ids"])
             _require(len(ids) == len(q), "choice_ids and probabilities must have the same shape")
@@ -159,7 +159,7 @@ class _Stats:
             self.soft.flush(kind in SOFTMAX_TYPES)
         if not self.hard.rows:
             return
-        probs, p, y = self.hard.flush(False)
+        probs, p, y = self.hard.flush(False, np.asarray if kind == "noul" else np.concatenate)
         self.bins += _residuals(p, y, ECE_BINS)
         guesses = p >= 0.5
         if kind == "noul":

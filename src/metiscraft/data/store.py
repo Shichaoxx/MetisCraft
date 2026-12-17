@@ -67,8 +67,7 @@ def list_files(root: Path, *, include_sums: bool = False) -> list[Path]:
 
     files = []
     for folder, dirs, names in os.walk(root, onerror=fail):
-        for name in dirs + names:
-            path = Path(folder) / name
+        for path in map(Path(folder).joinpath, dirs + names):
             mode = path.lstat().st_mode
             _check(not stat.S_ISLNK(mode), f"symlinks are not allowed: {path}")
             if stat.S_ISDIR(mode):
@@ -95,13 +94,11 @@ def read_sha256sums(
     pattern = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)" if check_name else r"([0-9a-f]{64})  (.+)")
     listed: dict[str, str] = {}
     for line in filter(str.strip, sums.read_text(encoding="utf-8").splitlines()):
-        if not (match := pattern.fullmatch(line)):
+        match = pattern.fullmatch(line)
+        digest, rel = match.groups() if match else ("", "")
+        if not rel or (not check_name and (rel.startswith("/") or ".." in Path(rel).parts)):
             raise IntegrityError(f"{root}: bad entry in {SUMS_FILE}: {line!r}")
-        digest, rel = match.groups()
-        if check_name:
-            rel = check_name(rel)
-        elif rel.startswith("/") or ".." in Path(rel).parts:
-            raise IntegrityError(f"{root}: bad entry in {SUMS_FILE}: {line!r}")
+        rel = check_name(rel) if check_name else rel
         _check(rel != SUMS_FILE, f"{SUMS_FILE} cannot list itself")
         _check(rel not in listed, f"{root}: duplicate entry in {SUMS_FILE}: {rel}")
         listed[rel] = digest.lower()
@@ -169,7 +166,7 @@ def _lines(path: Path, limit: int | None = None, *, skip_blank: bool = True):
         yield from (item for item in lines if not skip_blank or item[1].strip())
 
 
-def _metadata(spec, tier, source, judgment, converter):
+def _metadata(spec, tier, source, judgment, converter) -> dict[str, Any]:
     """本地导入和注册数据集共用版本字段顺序。Keep version fields ordered for both importers."""
     info = dict(tier=tier, source=source, **spec.model_dump(include={"license", "terms"}))
     return dict(info, judgment=judgment, converter=converter)
@@ -203,8 +200,7 @@ class DatasetVersion:
 
     def split_path(self, role: str) -> Path:
         _require(role in ROLES, f"unknown split role {role!r}; roles: {', '.join(ROLES)}")
-        folder = self.derived_dir / "eval_only" if role in EVAL_ONLY_ROLES else self.derived_dir
-        return folder / f"{role}.jsonl"
+        return self.derived_dir / ("eval_only" if role in EVAL_ONLY_ROLES else "") / f"{role}.jsonl"
 
     def _relative_paths(self, paths: Mapping[str, Path]) -> dict[str, str]:
         """清单统一采用 POSIX 相对路径。Manifest paths always use POSIX separators."""

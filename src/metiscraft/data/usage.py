@@ -35,11 +35,9 @@ class SplitIsolation:
 
     def add(self, role: str, row: Mapping[str, Any]) -> str:
         keys, digest = self.keys[role], record_input_hash(row)
-        keys["input"].add(digest)
         upstream = (row.get("provenance") or {}).get("input_hash")
-        gid, split = _group_keys(row)
-        # 仅使用可用的来源和分组标识。Skip missing provenance or group identifiers.
-        for key, value in (("input", upstream), ("group", gid), ("split_key", split)):
+        keys["input"].update((digest, upstream) if upstream else (digest,))
+        for key, value in zip(("group", "split_key"), _group_keys(row), strict=True):
             if value:
                 keys[key].add(value)
         return digest

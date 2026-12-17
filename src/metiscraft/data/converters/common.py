@@ -95,8 +95,8 @@ def split_labels(ctx: ConverterContext, feature: str) -> list[str]:
 def sourced_record(ctx, row, state, question, supervision, origin, **group_fields) -> Record:
     """单题数据保留来源任务与原分组。Keep source tasks and groups for single-question rows."""
     name = ctx.entry.name
-    fields = dict(id=f"{name}:{row['id']}", task_id=f"{name}/{row['source']}")
-    fields.update(input=Input(query=row["question"], context={"state": state}), question=question)
+    fields: dict[str, Any] = dict(id=f"{name}:{row['id']}", task_id=f"{name}/{row['source']}")
+    fields.update(input=Input._from_state(row["question"], state), question=question)
     group = Group(id=row["group_id"], **group_fields)
     return Record(**fields, group=group, supervision=supervision, provenance=origin)
 
@@ -114,8 +114,8 @@ def provenance(
 ) -> dict[str, Any]:
     # 数据源、转换器及本行标签分开记录。Keep source, conversion and row metadata in order.
     entry = ctx.entry
-    info = dict(dataset=entry.name, source=entry.hf or entry.git, config=entry.config)
-    info.update(split=split, index=index)
+    info: dict[str, Any] = dict(dataset=entry.name, source=entry.hf or entry.git)
+    info.update(config=entry.config, split=split, index=index)
     info.update(converter=converter.name, converter_version=converter.version)
     info.update(input_hash=input_hash, label_form=label_form, teacher=teacher, extra=extra or {})
     return info

@@ -117,14 +117,14 @@ def records_from_questions(
     records = []
     for name, question in sorted(questions.items()):
         sup = supervision_from_gold(question, gold[name]) if gold and name in gold else None
-        prov = None
+        prov: dict[str, Any] | None = None
         if provenance is not None:
             extra = {**provenance.get("extra", {}), "question_name": name}
             prov = {**provenance, "input_hash": input_hash, "extra": extra}
-        source = contract.Input(query=instructions[name], context={"state": state})
-        group = contract.Group(id=request_id, split_key=request_id)
-        fields = dict(id=f"{request_id}:{name}", task_id=task_id, input=source, question=question)
-        records.append(Record(**fields, group=group, supervision=sup, provenance=prov))
+        fields: dict[str, Any] = dict(id=f"{request_id}:{name}", task_id=task_id, question=question)
+        fields["input"] = contract.Input._from_state(instructions[name], state)
+        fields["group"] = contract.Group(id=request_id, split_key=request_id)
+        records.append(Record.model_validate(dict(fields, supervision=sup, provenance=prov)))
     return records
 
 
