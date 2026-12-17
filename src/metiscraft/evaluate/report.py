@@ -9,6 +9,7 @@ from metiscraft.evaluate.metrics import ECE_NOTE
 COUNTS = ["n", "n_hard", "n_soft", "n_hard_unknown"]
 DECISIONS = ["accuracy", "macro_f1", "micro_f1", "exact_match", "auc", "mae_expected"]
 METRIC_ORDER = COUNTS + DECISIONS + ["nll", "brier", "brier_soft", "nll_soft", "ece"]
+_FIELDS = "run dataset base readout finetune recipe_sha256 resolved_config_sha256 git calibration"
 
 
 def _fmt(name: str, value: Any) -> str:
@@ -19,9 +20,7 @@ def _fmt(name: str, value: Any) -> str:
 
 def render_report(header: dict[str, Any], results: dict[str, dict[str, dict[str, Any]]]) -> str:
     lines = [f"# MetisCraft report: {header['task']}", ""]
-    settings = ["run", "dataset", "base", "readout", "finetune"]
-    evidence = ["recipe_sha256", "resolved_config_sha256", "git", "calibration"]
-    lines.extend(f"- {k}: {header[k]}" for k in settings + evidence if header.get(k) is not None)
+    lines.extend(f"- {k}: {header[k]}" for k in _FIELDS.split() if header.get(k) is not None)
     lines += [f"- {ECE_NOTE}", ""]
     for split, methods in results.items():
         lines += [f"## {split}", ""]

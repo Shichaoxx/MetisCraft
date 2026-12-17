@@ -56,19 +56,12 @@ def fetch_raw(entry: DatasetEntry, data_root: Path, raw_dir: Path) -> list[str] 
         raise NotImplementedError(f"{entry.name}: a git source without params.build")
     from huggingface_hub import snapshot_download
 
-    snapshot = Path(
-        snapshot_download(
-            repo_id=entry.repo,
-            repo_type="dataset",
-            revision=entry.revision,
-            allow_patterns=entry.files or None,
-            cache_dir=download_cache(data_root),
-        )
-    )
+    source = dict(repo_id=entry.repo, repo_type="dataset", revision=entry.revision)
+    source.update(allow_patterns=entry.files or None, cache_dir=download_cache(data_root))
+    snapshot = Path(snapshot_download(**source))
     paths = (p.relative_to(snapshot) for p in sorted(snapshot.rglob("*")) if not p.is_dir())
-    copied = [
-        copy_relative(snapshot, raw_dir, rel) for rel in paths if not rel.parts[0].startswith(".")
-    ]
+    visible = (rel for rel in paths if not rel.parts[0].startswith("."))
+    copied = [copy_relative(snapshot, raw_dir, rel) for rel in visible]
     if not copied:
         raise RuntimeError(f"{entry.name}: nothing matched {entry.files} at {entry.revision}")
     return copied

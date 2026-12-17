@@ -17,14 +17,13 @@ from metiscraft.modeling.prompts import NULL_OPTION
 def _brier(result: dict[str, Any], label: Any) -> float:
     kind, probs, ids = result["kind"], result["probabilities"], result["choice_ids"]
     if kind == "noul":
-        return (probs[0] - (1.0 if label else 0.0)) ** 2
+        return (probs[0] - float(bool(label))) ** 2
     if kind == "multi_label":
         positives = set(label or [])
-        return sum(
-            (p - (1.0 if cid in positives else 0.0)) ** 2 for p, cid in zip(probs, ids, strict=True)
-        ) / len(ids)
+        pairs = zip(probs, ids, strict=True)
+        return sum((p - float(cid in positives)) ** 2 for p, cid in pairs) / len(ids)
     gold = int(label) if kind == "score" else ids.index(NULL_OPTION.id if label is None else label)
-    return sum((p - (1.0 if i == gold else 0.0)) ** 2 for i, p in enumerate(probs))
+    return sum((p - float(i == gold)) ** 2 for i, p in enumerate(probs))
 
 
 def brier_reward() -> Callable[..., list[float]]:

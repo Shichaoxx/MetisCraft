@@ -175,3 +175,47 @@ def test_git_sources_pin_a_full_commit():
     assert git_source(toy.model_copy(update={"git": "owner/repo@" + "a" * 40}))[0] == (
         "https://github.com/owner/repo.git"
     )
+
+
+def test_tokenizer_copy_must_match_published_hash_before_use(tmp_path, monkeypatch):
+    import shutil
+
+    from metiscraft.data.external import _copy_tokenizer
+
+    root, dest = tmp_path / "original", tmp_path / "copy"
+    root.mkdir()
+    tokenizer = root / "tokenizer.json"
+    tokenizer.write_bytes(b'{"model": {}}')
+    (root / "SHA256SUMS").write_text(f"{sha256_file(tokenizer)}  tokenizer.json\n")
+
+    def truncate(src, dst):
+        # 副本仍是合法 JSON。The truncated copy still parses.
+        dst.write_bytes(b"{}")
+        return dst
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copyfile", truncate)
+        with pytest.raises(BuildError, match="tokenizer.json does not match"):
+            _copy_tokenizer(root, dest)
+    _copy_tokenizer(root, dest)
+    assert (dest / tokenizer.name).read_bytes() == tokenizer.read_bytes()
+
+
+def test_required_files_are_counted_separately_from_their_shared_manifest(tmp_path, monkeypatch):
+    from metiscraft.data import external
+
+    def assembled(entry, data_root, models_root, work):
+        output = work / "tree/out"
+        output.mkdir(parents=True)
+        rows = []
+        for name in ("one", "two"):
+            (output / name).write_text(name)
+            rows.append({"file": name, "manifest": "same.json", "required": True})
+        return {"verified": rows, "log": "built"}
+
+    monkeypatch.setattr(external, "build", assembled)
+    toy = entry("file:///unused", "0" * 40)
+    fetched = fetch_build(toy, tmp_path, raw_dir(tmp_path))
+    assert fetched.source["build"]["verified"] == {"files": 2, "manifests": ["same.json"]}
+    assert fetched.files == ["out/one", "out/two"]
+    assert len(fetched.manifests["build_verification.json"]["files"]) == 2

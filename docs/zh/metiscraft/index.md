@@ -18,6 +18,7 @@
 | --- | --- | --- |
 | `recipe.yaml` | `config check` 检查配方、数据和本地基座 | 数据版本、基座哈希和输出根目录 |
 | `artifact/` 和 `records.jsonl` | [按批量预测](../serving.md#streaming)，可调 `--batch-size` | 顺序与输入一致的 `predictions.jsonl` |
+| `artifact/` 和已导入的数据集 | [评测并导出](../serving.md#report)，指定 `--output-dir dev-eval` | 汇总指标与逐题预测，可直接交给 `report` |
 | `eval/dev.predictions.jsonl` | [按类别查错](../serving.md#report)，无需加载权重 | `per_class` 和 `confusions`，含样本数和误判方向 |
 
 编辑器需要配方字段提示时，执行 `metiscraft config schema > recipe.schema.json`，把生成的 JSON Schema 关联到配方 YAML。跨字段约束和本地文件仍由 `config check` 验证。

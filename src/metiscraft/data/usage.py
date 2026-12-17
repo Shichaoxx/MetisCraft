@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-from metiscraft.config import Recipe, require_path
+from metiscraft.config import Recipe, _read_json, _require, require_path
 from metiscraft.data.contract import content_hash
 from metiscraft.data.store import ROLES, DatasetVersion, purpose_files, read_jsonl, resolve_version
 
@@ -18,8 +17,14 @@ EVALUATION_ROLES = frozenset({"dev", "test", "eval_only"})
 
 def record_input_hash(row: Mapping[str, Any]) -> str:
     """Compute an identity from the actual input, independent of supplied provenance."""
-    value = {key: val for key, val in row["input"].items() if val is not None}
-    return content_hash(value)
+    return content_hash({key: val for key, val in row["input"].items() if val is not None})
+
+
+def _group_keys(row):
+    """划分与泄漏检测使用同一分组回退规则。Share the split key fallback for carving and audits."""
+    group = row.get("group") or {}
+    gid = group.get("id")
+    return gid, group.get("split_key") or gid
 
 
 class SplitIsolation:
@@ -29,16 +34,14 @@ class SplitIsolation:
         self.keys = defaultdict(lambda: {"input": set(), "group": set(), "split_key": set()})
 
     def add(self, role: str, row: Mapping[str, Any]) -> str:
-        keys = self.keys[role]
-        digest = record_input_hash(row)
+        keys, digest = self.keys[role], record_input_hash(row)
         keys["input"].add(digest)
-        if original := (row.get("provenance") or {}).get("input_hash"):
-            keys["input"].add(original)
-        group = row.get("group") or {}
-        if gid := group.get("id"):
-            keys["group"].add(gid)
-        if split_key := group.get("split_key") or gid:
-            keys["split_key"].add(split_key)
+        upstream = (row.get("provenance") or {}).get("input_hash")
+        gid, split = _group_keys(row)
+        # 仅使用可用的来源和分组标识。Skip missing provenance or group identifiers.
+        for key, value in (("input", upstream), ("group", gid), ("split_key", split)):
+            if value:
+                keys[key].add(value)
         return digest
 
     def validate(self):
@@ -48,10 +51,8 @@ class SplitIsolation:
                 continue
             for kind, values in keys.items():
                 if not values.isdisjoint(other[kind]):
-                    raise ValueError(
-                        f"data leakage: {left} and {right} share {kind}; "
-                        "keep training, calibration and evaluation inputs/groups separate"
-                    )
+                    hint = "keep training, calibration and evaluation inputs/groups separate"
+                    raise ValueError(f"data leakage: {left} and {right} share {kind}; {hint}")
 
 
 def validate_split_isolation(
@@ -61,8 +62,7 @@ def validate_split_isolation(
     for role, rows in roles.items():
         for row in rows:
             isolation.add(role, row)
-        if role in required and role not in isolation.keys:
-            raise ValueError(f"{role}: required split is empty")
+        _require(role not in required or role in isolation.keys, f"{role}: required split is empty")
     isolation.validate()
 
 
@@ -72,10 +72,8 @@ def distinct_files(paths: Mapping[str, Path]) -> None:
     for role, path in paths.items():
         stat = path.stat()
         other = seen.setdefault((stat.st_dev, stat.st_ino), role)
-        if role != other:
-            raise ValueError(
-                f"split files must be distinct: {other} and {role} use the same source file"
-            )
+        error = f"split files must be distinct: {other} and {role} use the same source file"
+        _require(role == other, error)
 
 
 def validate_usage(recipe: Recipe, dv: DatasetVersion) -> None:
@@ -91,36 +89,28 @@ def validate_usage(recipe: Recipe, dv: DatasetVersion) -> None:
         raise ValueError("calibration must use the 'calib' split, never train/dev/test/eval_only")
     if recipe.data.dev_split != "dev" or recipe.data.test_split != "test":
         raise ValueError("data.dev_split and data.test_split must keep their declared roles")
-    if not set(recipe.eval.splits) <= EVALUATION_ROLES:
-        raise ValueError("eval.splits may contain only dev, test and eval_only")
-
-    required = {"train", *recipe.eval.splits}
-    if recipe.calibrate.method == "temperature":
-        required.add("calib")
+    required = set(recipe.eval.splits)
+    _require(required <= EVALUATION_ROLES, "eval.splits may contain only dev, test and eval_only")
+    required |= {"train", "calib"} if recipe.calibrate.method == "temperature" else {"train"}
     paths = {role: path for role in ROLES if (path := dv.split_path(role)).is_file()}
     if missing := required - paths.keys():
         raise ValueError(f"{dv.name}@{dv.version}: required {min(missing)} split is missing")
     distinct_files(paths)
-    declared = dv.meta().get("splits", {})
-    relative = {role: path.relative_to(dv.root).as_posix() for role, path in paths.items()}
-    for role, name in relative.items():
-        if declared.get(role, {}).get("file") != name:
-            raise ValueError(f"{role}: dataset.yaml must declare {name}")
+    splits, relative = dv.meta().get("splits", {}), dv._relative_paths(paths)
+    for key, rel in relative.items():
+        _require(splits.get(key, {}).get("file") == rel, f"{key}: dataset.yaml must declare {rel}")
     for name, expected in purpose_files(relative).items():
         manifest = dv.manifests_dir / name
-        if not manifest.is_file():
-            raise ValueError(f"missing dataset purpose manifest: {name}")
-        files = json.loads(manifest.read_text(encoding="utf-8")).get("files")
+        _require(manifest.is_file(), f"missing dataset purpose manifest: {name}")
+        files = _read_json(manifest).get("files")
         if not isinstance(files, list) or set(files) != set(expected):
             raise ValueError(f"{name}: file declarations do not match dataset split roles")
-    rows = {role: read_jsonl(path) for role, path in paths.items()}
-    validate_split_isolation(rows, required=required)
+    validate_split_isolation({r: read_jsonl(p) for r, p in paths.items()}, required=required)
 
 
 def validated_inputs(recipe: Recipe) -> tuple[DatasetVersion, Path]:
     """预检和训练共用已解析路径与校验。Validate the same inputs for preflight and training."""
-    data = require_path(recipe.paths, "data_root")
-    runs = require_path(recipe.paths, "runs_root")
+    data, runs = (require_path(recipe.paths, key) for key in ("data_root", "runs_root"))
     dv = resolve_version(data, recipe.data.dataset, recipe.data.version)
     dv.verify()
     validate_usage(recipe, dv)

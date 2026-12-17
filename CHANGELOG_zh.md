@@ -4,7 +4,7 @@
 
 - 用 `metiscraft config schema` 导出编辑器可读的配方字段，用 `config check` 预检数据与本地基座。
 - 本地导入逐行处理暂存快照。批量预测与评测支持 `--batch-size`，Python 的 `Predictor.iter_records` 可处理一次性迭代器。写文件失败保留旧结果。
-- 新增 `metiscraft report`，从已保存的评测记录生成逐类指标与常见误判。原有 `metrics.json` 格式保持兼容。
+- `eval` 按批累计指标。指定 `--output-dir` 可将汇总指标和逐题记录一起保存，直接用 `metiscraft report` 查看逐类指标与常见误判。原有 `--output` 和 `metrics.json` 格式保持兼容。
 - 基座与数据共用文件校验。推理复用静态候选和答案码，跳过无用的训练标签和词表投影。服务计入请求中全部序列的非填充 token。
 - Metis 首页从客服分流案例进入 SystemOne、MetisCraft 和 Cookbook 三个栏目。读出实验可跳到匹配的配方，开发手册提供可复制的命令。正式版安装说明仍指向 0.1.0。
 

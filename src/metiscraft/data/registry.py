@@ -6,10 +6,9 @@ from functools import cache
 from importlib import resources
 from typing import Any, Literal
 
-import yaml
 from pydantic import Field
 
-from metiscraft.data.contract import _Strict
+from metiscraft.config import _read_yaml, _require, _Strict
 from metiscraft.data.store import ROLES, SplitRole
 
 SPLIT_KEYS = ("train", "val", *ROLES[1:])
@@ -37,19 +36,17 @@ class DatasetEntry(_Strict):
     def repo(self) -> str:
         if not self.hf:
             raise ValueError(f"{self.name} has no Hugging Face source")
-        return self.hf.split("@", 1)[0]
+        return self.hf.partition("@")[0]
 
     @property
     def revision(self) -> str:
-        source = self.hf or self.git
-        if not source or "@" not in source:
-            raise ValueError(f"{self.name} has no pinned revision")
-        return source.split("@", 1)[1]
+        _, separator, revision = (self.hf or self.git or "").partition("@")
+        _require(bool(separator), f"{self.name} has no pinned revision")
+        return revision
 
     @property
     def default_version(self) -> str:
-        suffix = "-calib-v2" if self.deduplicate_calibration else ""
-        return f"rev-{self.revision[:8]}{suffix}"
+        return f"rev-{self.revision[:8]}" + ("-calib-v2" if self.deduplicate_calibration else "")
 
     @property
     def judgments(self) -> list[str]:
@@ -58,8 +55,7 @@ class DatasetEntry(_Strict):
 
 @cache
 def load_registry() -> dict[str, DatasetEntry]:
-    text = resources.files("metiscraft.data").joinpath("registry.yaml").read_text("utf-8")
-    raw = yaml.safe_load(text)["datasets"]
+    raw = _read_yaml(resources.files("metiscraft.data").joinpath("registry.yaml"))["datasets"]
     return {name: DatasetEntry(name=name, **body) for name, body in raw.items()}
 
 

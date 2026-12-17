@@ -150,6 +150,19 @@ def test_tokenizer_config_without_vocabulary_is_insufficient(base):
         capture_identity(base)
 
 
+@pytest.mark.parametrize(
+    "name", ["vocab.txt", "spiece.model", "bpe.tiktoken", "tokenizer.vocab", "tekken.json"]
+)
+def test_alternative_tokenizer_files_keep_their_relative_name(base, name):
+    dest = base / "分词器" / name
+    dest.parent.mkdir()
+    (base / "tokenizer.json").rename(dest)
+    seal(base)
+    identity = capture_identity(base)
+    assert dest.relative_to(base).as_posix() in identity["files"]
+    verify_identity(base, identity)
+
+
 def test_documentation_is_not_part_of_model_identity_but_listed_files_are_checked(base):
     expected = capture_identity(base)
     (base / "README.md").write_text("Instructions")
@@ -161,7 +174,21 @@ def test_documentation_is_not_part_of_model_identity_but_listed_files_are_checke
 
 
 @pytest.mark.parametrize(
-    "name", ["../outside.bin", "/tmp/outside.bin", "./config.json", "a/../config.json", "a//b"]
+    "name",
+    [
+        "../outside.bin",
+        "/tmp/outside.bin",
+        "./config.json",
+        "a/../config.json",
+        "a//b",
+        "a/",
+        "C:foo",
+        r"a\b",
+        "a/.",
+        "a/..",
+        "a/./b",
+        "a\x7fb",
+    ],
 )
 def test_manifest_paths_must_be_canonical_and_contained(base, name):
     with (base / "SHA256SUMS").open("a") as handle:

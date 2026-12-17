@@ -17,6 +17,8 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from metiscraft import _require as _require
+
 PositiveInt = Annotated[int, Field(gt=0, strict=True)]
 PositiveFloat = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NonNegativeFloat = Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -80,16 +82,14 @@ class ReadoutConfig(_Strict):
 
     @model_validator(mode="after")
     def _prompt_fits(self) -> ReadoutConfig:
-        if self.prompt.style == "chat_json" and self.kind != "answer_token":
-            raise ValueError("prompt.style=chat_json needs kind=answer_token")
-        if self.prompt.style == "jevforge" and (self.kind, self.layout) != (
-            "candidate_scalar",
-            "pairs",
-        ):
-            raise ValueError("prompt.style=jevforge needs kind=candidate_scalar and layout=pairs")
-        if self.prompt.style == "kev" and self.kind != "pointer":
-            raise ValueError("prompt.style=kev needs kind=pointer")
-        if self.kind == "pointer" and (self.prompt.style, self.layout) != ("kev", "list"):
+        style, kind = self.prompt.style, self.kind
+        if style == "jevforge":
+            message = "prompt.style=jevforge needs kind=candidate_scalar and layout=pairs"
+            _require((kind, self.layout) == ("candidate_scalar", "pairs"), message)
+        if style in ("kev", "chat_json"):
+            expected = "pointer" if style == "kev" else "answer_token"
+            _require(kind == expected, f"prompt.style={style} needs kind={expected}")
+        if kind == "pointer" and (style, self.layout) != ("kev", "list"):
             raise ValueError("kind=pointer needs prompt.style=kev and layout=list")
         return self
 
@@ -158,20 +158,36 @@ class Recipe(_Strict):
     def sha256(self) -> str:
         return canonical_sha256(self.to_dict())
 
+    def _resolved(self) -> Recipe:
+        """预检与执行保留原配方，共用解析副本。Resolve the same copy for checks and runs."""
+        return self.model_copy(update={"paths": resolve_paths(self.paths)})
+
 
 def canonical_sha256(obj: Any) -> str:
     payload = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _write_yaml(path: Path, data: Any) -> None:
+    """清单和配置保留字段顺序与原文。Preserve key order and Unicode in YAML snapshots."""
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), "utf-8")
+
+
+def _read_json(path: Path) -> Any:
+    """配置、数据与模型清单统一按 UTF-8 解析。Read all JSON manifests as UTF-8."""
+    return json.loads(path.read_text("utf-8"))
+
+
+def _read_yaml(path):
+    """文件系统和包内资源共用解码方式。Decode files and package resources alike."""
+    return yaml.safe_load(path.read_text("utf-8"))
+
+
 def load_yaml(path: str | os.PathLike[str]) -> dict[str, Any]:
     with open(path, encoding="utf-8") as fh:
         data = yaml.safe_load(fh)
-    if data is None:
-        return {}
-    if not isinstance(data, dict):
-        raise ValueError(f"{path}: expected a mapping at the top level")
-    return data
+    _require(data is None or isinstance(data, dict), f"{path}: expected a mapping at the top level")
+    return data or {}
 
 
 def apply_overrides(data: Mapping[str, Any], overrides: Iterable[str]) -> dict[str, Any]:
@@ -179,17 +195,13 @@ def apply_overrides(data: Mapping[str, Any], overrides: Iterable[str]) -> dict[s
     result = json.loads(json.dumps(data, default=str))
     for item in overrides:
         key, sep, raw = item.partition("=")
-        if not sep or not key:
-            raise ValueError(f"override {item!r} is not of the form a.b=value")
-        value = yaml.safe_load(raw) if raw else ""
+        _require(bool(sep and key), f"override {item!r} is not of the form a.b=value")
         node = result
-        parts = key.split(".")
-        for part in parts[:-1]:
-            child = node.setdefault(part, {})
-            if not isinstance(child, dict):
-                raise ValueError(f"override {item!r}: {part!r} is not a section")
-            node = child
-        node[parts[-1]] = value
+        *parents, leaf = key.split(".")
+        for part in parents:
+            node = node.setdefault(part, {})
+            _require(isinstance(node, dict), f"override {item!r}: {part!r} is not a section")
+        node[leaf] = yaml.safe_load(raw) if raw else ""
     return result
 
 
@@ -197,11 +209,7 @@ def load_recipe(path: str | os.PathLike[str], overrides: Iterable[str] = ()) -> 
     return Recipe.model_validate(apply_overrides(load_yaml(path), overrides))
 
 
-PATH_ENV = {
-    "data_root": "METISCRAFT_DATA_ROOT",
-    "models_root": "METISCRAFT_MODELS_ROOT",
-    "runs_root": "METISCRAFT_RUNS_ROOT",
-}
+PATH_ENV = {field: f"METISCRAFT_{field.upper()}" for field in Paths.model_fields}
 USER_PATHS_FILE = Path("~/.config/metiscraft/paths.yaml")
 
 
@@ -217,10 +225,7 @@ def resolve_paths(explicit: Paths | None = None, user_file: Path | None = None) 
 
 
 def require_path(paths: Paths, field: str) -> Path:
-    value = getattr(paths, field)
-    if value is None:
-        raise ValueError(
-            f"paths.{field} is not set; give it in the recipe, set {PATH_ENV[field]}, "
-            f"or add it to {USER_PATHS_FILE}"
-        )
+    if (value := getattr(paths, field)) is None:
+        hint = f"give it in the recipe, set {PATH_ENV[field]}, or add it to {USER_PATHS_FILE}"
+        raise ValueError(f"paths.{field} is not set; {hint}")
     return Path(value)

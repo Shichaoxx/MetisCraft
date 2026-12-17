@@ -9,7 +9,7 @@ from fastapi import Body, FastAPI, HTTPException
 
 from metiscraft import __version__
 from metiscraft.data.jev import JevFormatError
-from metiscraft.serve.predictor import Predictor
+from metiscraft.serve.predictor import LOGGER, Predictor
 
 
 def create_app(predictor: Predictor):
@@ -17,12 +17,9 @@ def create_app(predictor: Predictor):
 
     @app.get("/health")
     def health() -> dict[str, Any]:
-        return {
-            "status": "ok",
-            "model": predictor.name,
-            "calibrated": predictor.calibration is not None,
-            "base_verification": predictor.meta.get("base_verification", "in_memory"),
-        }
+        ready = predictor.calibration is not None
+        base = predictor.meta.get("base_verification", "in_memory")
+        return dict(status="ok", model=predictor.name, calibrated=ready, base_verification=base)
 
     @app.get("/v1/models")
     def models() -> dict[str, Any]:
@@ -41,11 +38,10 @@ def create_app(predictor: Predictor):
 def serve(predictor: Predictor, host: str = "127.0.0.1", port: int = 8000) -> None:
     import uvicorn
 
-    logger = logging.getLogger("metiscraft.serve.predictor")
-    if not logger.handlers:
+    if not LOGGER.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
-        logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
+        LOGGER.addHandler(handler)
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.propagate = False
     uvicorn.run(create_app(predictor), host=host, port=port)

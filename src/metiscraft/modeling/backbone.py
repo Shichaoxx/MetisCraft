@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 import torch
 from torch import nn
 
-from metiscraft.config import FinetuneConfig, ModelConfig, Paths
+from metiscraft.config import FinetuneConfig, ModelConfig, Paths, _read_json
 
 DTYPES = {"bf16": torch.bfloat16, "fp16": torch.float16, "fp32": torch.float32}
 
@@ -21,9 +20,7 @@ def resolve_base(base: str, paths: Paths) -> str:
         return str(candidate)
     if paths.models_root is not None and (paths.models_root / base).exists():
         return str(paths.models_root / base)
-    if candidate.exists():
-        return str(candidate.resolve())
-    return base
+    return str(candidate.resolve()) if candidate.exists() else base
 
 
 def base_identity(path: str) -> dict[str, Any]:
@@ -31,14 +28,12 @@ def base_identity(path: str) -> dict[str, Any]:
 
     root = Path(path).expanduser().absolute()
     info: dict[str, Any] = {"path": str(root), "identity": capture_identity(root)}
-    source = root / "SOURCE.json"
-    if source.is_file():
-        info["source"] = json.loads(source.read_text(encoding="utf-8"))
+    if (source := root / "SOURCE.json").is_file():
+        info["source"] = _read_json(source)
     if config_hash := info["identity"].get("files", {}).get("config.json"):
         info["config_sha256"] = config_hash
-    license_file = next((p for p in (root / "LICENSE", root / "LICENSE.txt") if p.is_file()), None)
-    if license_file is not None:
-        info["license_file"] = license_file.name
+    if name := next((n for n in ("LICENSE", "LICENSE.txt") if (root / n).is_file()), None):
+        info["license_file"] = name
     return info
 
 
@@ -46,13 +41,8 @@ def apply_finetune(model: nn.Module, ft: FinetuneConfig) -> nn.Module:
     if ft.kind == "lora":
         from peft import LoraConfig, get_peft_model
 
-        config = LoraConfig(
-            r=ft.r,
-            lora_alpha=ft.alpha,
-            lora_dropout=ft.dropout,
-            target_modules=ft.targets,
-            task_type="CAUSAL_LM",
-        )
+        adapter = dict(r=ft.r, lora_alpha=ft.alpha, lora_dropout=ft.dropout)
+        config = LoraConfig(**adapter, target_modules=ft.targets, task_type="CAUSAL_LM")
         return get_peft_model(model, config)
     if ft.kind == "frozen":
         model.requires_grad_(False)
@@ -73,12 +63,10 @@ def load_backbone(cfg: ModelConfig, paths: Paths) -> tuple[nn.Module, Any, dict[
     from transformers import AutoModelForCausalLM
 
     path = resolve_base(cfg.base, paths)
-    identity = base_identity(path)
-    tokenizer = load_tokenizer(path)
+    identity, tokenizer = base_identity(path), load_tokenizer(path)
     model = AutoModelForCausalLM.from_pretrained(path, dtype=DTYPES[cfg.dtype])
     if cfg.gradient_checkpointing:
         model.gradient_checkpointing_enable()
         if cfg.finetune.kind == "lora":
             model.enable_input_require_grads()
-    model = apply_finetune(model, cfg.finetune)
-    return model, tokenizer, identity
+    return apply_finetune(model, cfg.finetune), tokenizer, identity

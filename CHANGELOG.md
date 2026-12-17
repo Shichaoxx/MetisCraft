@@ -4,7 +4,7 @@
 
 - Export a recipe schema for editors with `metiscraft config schema`. Use `config check` to verify sealed data and the local base.
 - Stream local imports from staged snapshots. Set `--batch-size` for prediction and evaluation or pass an iterator to `Predictor.iter_records`. Failed writes preserve previous output.
-- Run `metiscraft report` on saved evaluation rows for per-class metrics and frequent confusions. Existing `metrics.json` consumers remain compatible.
+- Accumulate evaluation metrics across batches. Use `eval --output-dir` to save metrics and predictions together, then run `metiscraft report` for per-class metrics and frequent confusions. Existing `--output` and `metrics.json` consumers remain compatible.
 - Share file verification across datasets and bases. Reuse static options and answer codes, skip unused targets and vocabulary projections, and count non-padding tokens in every request sequence.
 - The Metis homepage opens with a recorded support decision and links to SystemOne, MetisCraft and Cookbook. Jump from a readout to matching recipes or copy commands from the manual. Installation still points to 0.1.0.
 

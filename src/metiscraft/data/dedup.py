@@ -7,6 +7,7 @@ calib, dev, test or eval_only set; every other row of a hit group goes with it.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from itertools import chain
 from typing import Any
 
 from metiscraft.data.contract import HASH_VERSION
@@ -21,44 +22,35 @@ def eval_first_filter(
     train: Sequence[Mapping[str, Any]],
     eval_sets: Mapping[str, Sequence[Mapping[str, Any]]],
 ) -> tuple[list[Mapping[str, Any]], dict[str, Any]]:
-    eval_hashes: set[str] = set()
-    eval_groups: set[str] = set()
-    for rows in eval_sets.values():
-        for row in rows:
-            eval_hashes.add(row["provenance"]["input_hash"])
-            gid = _group_id(row)
-            if gid is not None:
-                eval_groups.add(gid)
+    eval_hashes, eval_groups = set(), set()
+    for row in chain.from_iterable(eval_sets.values()):
+        eval_hashes.add(row["provenance"]["input_hash"])
+        eval_groups.add(_group_id(row))
+    eval_groups.discard(None)
 
     # 仅当输入重合还影响同组其他行时，才需要回查。Only revisit groups with input hits.
-    hit_groups = set()
-    kept = []
-    same_input = same_group = 0
+    hit_groups, kept = set(), []
+    same_input = 0
     for row in train:
-        gid = _group_id(row)
         if row["provenance"]["input_hash"] in eval_hashes:
             same_input += 1
-            if gid is not None and gid not in eval_groups:
-                hit_groups.add(gid)
-        elif gid in eval_groups:
-            same_group += 1
-        else:
+            hit_groups.add(_group_id(row))
+        elif _group_id(row) not in eval_groups:
             kept.append(row)
+    # 同组连带剔除不重复计入直接命中。Count only direct hits before group expansion.
+    same_group = len(train) - len(kept) - same_input
+    hit_groups.difference_update(eval_groups, {None})
     if hit_groups:
         kept = [row for row in kept if _group_id(row) not in hit_groups]
 
-    report = {
-        "hash_version": HASH_VERSION,
-        "rules": [
-            "drop training rows whose input hash appears in an evaluation set",
-            "drop training rows whose group appears in an evaluation set",
-            "drop every training row of a group with a hit",
-        ],
-        "eval_rows": {role: len(rows) for role, rows in eval_sets.items()},
-        "train_before": len(train),
-        "train_after": len(kept),
-        "hits_same_input": same_input,
-        "hits_same_group": same_group,
-        "dropped": len(train) - len(kept),
-    }
+    rules = [
+        "drop training rows whose input hash appears in an evaluation set",
+        "drop training rows whose group appears in an evaluation set",
+        "drop every training row of a group with a hit",
+    ]
+    report = dict(hash_version=HASH_VERSION, rules=rules)
+    report["eval_rows"] = {role: len(rows) for role, rows in eval_sets.items()}
+    report.update(train_before=len(train), train_after=len(kept))
+    report.update(hits_same_input=same_input, hits_same_group=same_group)
+    report["dropped"] = len(train) - len(kept)
     return kept, report

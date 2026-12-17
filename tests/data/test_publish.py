@@ -152,3 +152,15 @@ def test_inventory_refuses_special_files(tmp_path):
     os.mkfifo(tmp_path / "pipe")
     with pytest.raises(IntegrityError, match="regular files"):
         list_files(tmp_path)
+
+
+def test_version_listing_skips_internal_and_unfinished_directories(target):
+    root = target.root.parent
+    for version in ("z", ".pending", "_private", "v2", "v10", "a"):
+        directory = root / version
+        directory.mkdir(parents=True)
+        (directory / "dataset.yaml").write_text("status: ready\n")
+    (root / "incomplete").mkdir()
+    (root / "invalid" / "dataset.yaml").mkdir(parents=True)
+    versions = list_versions(root.parent, root.name)
+    assert [v.version for v in versions] == ["a", "v10", "v2", "z"]

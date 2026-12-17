@@ -50,11 +50,17 @@ for row in predictor.iter_records(read_jsonl(Path("records.jsonl")), batch_size=
 
 ## 从逐题结果查误判 { #report }
 
-用本轮源码打开运行目录中已保存的**评测**结果。该文件包含分数和监督信息。普通 `predict` 的输出没有金标，不能用作报告输入。
+如果运行目录下已有 `eval/dev.predictions.jsonl`，可直接执行 `metiscraft report "$RUN/eval/dev.predictions.jsonl"`。只有模型产物时，在已导入数据的快速上手目录运行以下命令。
 
 ```bash
-metiscraft report "$RUN/eval/dev.predictions.jsonl" --output classes.json
+METISCRAFT_DATA_ROOT=./data metiscraft eval "$RUN/artifact" quickstart \
+  --version synthetic-v1 --split dev --batch-size 4 --output-dir dev-eval
+metiscraft report dev-eval/dev.predictions.jsonl --output classes.json
 ```
+
+`--output-dir` 要求一个新目录。全部划分成功后才会出现 `metrics.json` 和每个划分的 `<split>.predictions.jsonl`。逐题文件含 ID、候选顺序、原始分数及可用的标签，不含输入正文，分享前请检查标签与 ID。普通 `predict` 输出缺少金标，不能用作报告输入。只需汇总时改用 `--output metrics.json`。
+
+评测逐批累计全局指标。精确二分类 AUC 仍保留每题的分数和标签用于排序。训练阶段拟合温度还需要保留校准样本。
 
 先看 `n_hard / n` 确认多少条样本有明确硬标签。再按任务、题型和候选集查看 `groups` 中的宏平均与按样本数加权的 F1。单选和多标签按 ID 对齐重排的候选，等级题保留顺序。报告使用原始分数，正温度缩放保留排序和符号。
 

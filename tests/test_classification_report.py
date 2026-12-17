@@ -203,3 +203,43 @@ def test_artifact_evaluation_streams_capped_rows_with_shared_offsets(tmp_path, m
     assert raw["n"] == 3 and raw["exact_match"] == 1.0
     assert raw["brier"] == pytest.approx(0.25**2)
     assert metrics["model + temperature"]["multi_label"]["brier"] > raw["brier"]
+
+    # 同一份预测交给逐类报告，无需再次前向。Consume the export without rescoring.
+    from metiscraft.cli import main
+    from metiscraft.data.store import read_jsonl
+
+    out = tmp_path / "exports" / "eval"
+    args = ["eval", str(tmp_path), "toy", "--batch-size", "2", "--max-eval", "3"]
+    with pytest.raises(ValueError, match="outside sealed"):
+        main([*args, "--output-dir", str(dv.root / "out")])
+    dv.verify()
+    args.extend(["--output-dir", str(out)])
+    with pytest.raises(FileNotFoundError, match="test"):
+        main([*args, "--split", "dev", "test"])
+    assert not out.exists() and not list(out.parent.iterdir())
+    with pytest.raises(ValueError, match="unknown split"):
+        main([*args, "--split", "../escape"])
+    assert not out.exists() and not list(out.parent.iterdir())
+    sizes.clear()
+    assert main(args) == 0
+    assert json.loads((out / "metrics.json").read_text()) == {"dev": metrics}
+    predictions = out / "dev.predictions.jsonl"
+    saved = list(read_jsonl(predictions))
+    assert [r["id"] for r in saved] == ["0", "1", "2"]
+    assert all("input" not in r and r["labels"] == [] for r in saved)
+    assert saved[0]["scores"][0] == pytest.approx(-np.log(3))
+    report = tmp_path / "classes.json"
+    assert main(["report", str(predictions), "--output", str(report)]) == 0
+    assert json.loads(report.read_text()) == classification_report(saved)
+    with pytest.raises(FileExistsError):
+        main(args)
+    assert list(read_jsonl(predictions)) == saved
+    assert sizes == [2, 1]
+
+    # 提前结束迭代也不能改变模型与梯度模式。Early exit must restore both modes.
+    predictor.model.train()
+    with torch.enable_grad():
+        stream = predictor._scores(iter(rows), 2)
+        assert next(stream)["id"] == "0" and sizes[-1] == 2
+        assert predictor.model.training and torch.is_grad_enabled()
+        stream.close()

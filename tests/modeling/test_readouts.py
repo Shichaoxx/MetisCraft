@@ -46,6 +46,26 @@ def test_list_positions_follow_targets_under_permutation():
     assert plain.positions != shuffled.positions
 
 
+def test_shuffled_list_reserves_variable_candidates_and_null_under_truncation():
+    tok = tiny_tokenizer()
+    row = choice_row(0, state="red " * 100)
+    row["question"]["allow_null"] = True
+    row["question"]["options"][1]["text"] = "lost item"
+    row["supervision"]["labels"] = None
+    record = Record.model_validate(row)
+    enc = PromptBuilder(tok, 40).candidate_list(record, iter([3, 1, 0, 2]))
+    assert len(enc.input_ids) == 40
+    assert enc.positions[3] < enc.positions[1] < enc.positions[0] < enc.positions[2] == 39
+    ends = tok.convert_ids_to_tokens([enc.input_ids[i] for i in enc.positions])
+    assert ends == ["billing", "item", "refund", "above"]
+    with pytest.raises(ValueError, match="permutation"):
+        PromptBuilder(tok, 1).candidate_list(record, iter([3, 1, 0, 0]))
+
+    batch = Collator(tok, ReadoutConfig(**LIST), 40)([noul_row(1, False), record])
+    assert batch["targets"].tolist() == [[0.0] * 4, [0.0, 0.0, 0.0, 1.0]]
+    assert batch["positions"][0].tolist() == [39, 0, 0, 0]
+
+
 def test_truncation_keeps_question_and_options():
     tok = tiny_tokenizer()
     record = Record.model_validate(choice_row(0, state=" ".join(["red"] * 500)))
@@ -85,6 +105,27 @@ def test_list_and_pairs_share_prefix_states():
         a = model.hidden(torch.tensor([lst.input_ids]), None, None)[0, :shared]
         b = model.hidden(torch.tensor([pairs.pairs[0]]), None, None)[0, :shared]
     torch.testing.assert_close(a, b, rtol=1e-5, atol=1e-5)
+
+
+@torch.no_grad()
+def test_pair_indices_from_custom_collators():
+    """兼容手工拼接的行列索引。Manual batches may use lists instead of tensors."""
+    model, tok = tiny_decision_model("qwen3", PAIRS)
+    batch = Collator(tok, model.readout, 256)([choice_row(0), noul_row(1)])
+    expected = model.eval()(batch)
+    for key in ("pair_row", "pair_col"):
+        batch[key] = batch[key].tolist()
+    torch.testing.assert_close(model(batch), expected)
+
+
+@torch.no_grad()
+def test_list_indices_do_not_broadcast_across_examples():
+    """每行索引只读取对应样本。Each index row selects from its own sample."""
+    model, tok = tiny_decision_model("qwen3", LIST)
+    batch = Collator(tok, model.readout, 256)([choice_row(0), choice_row(1)])
+    expected = model.eval()(batch)
+    batch["positions"] = batch["positions"][:1]
+    torch.testing.assert_close(model(batch), expected[:1])
 
 
 def test_pairs_scores_ignore_unrelated_candidates():

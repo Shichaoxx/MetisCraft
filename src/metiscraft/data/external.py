@@ -31,13 +31,16 @@ import subprocess
 import sys
 import tempfile
 from contextlib import suppress
+from functools import partial
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
+from metiscraft.config import _read_json, _require
 from metiscraft.data.fetch import FetchResult, copy_relative, download_root
 from metiscraft.data.registry import DatasetEntry, get_entry
 from metiscraft.data.store import read_sha256sums, sha256_file
+from metiscraft.scaffold import new_directory
 
 OFFLINE = {"HF_HUB_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".gguf", ".onnx", ".h5", ".msgpack")
@@ -46,6 +49,9 @@ RECORDED_PACKAGES = ("datasets", "transformers", "tokenizers", "jinja2", "pyarro
 
 class BuildError(RuntimeError):
     """An external build failed, or its outputs differ from the published hashes."""
+
+
+_check = partial(_require, error=BuildError)
 
 
 def git_source(entry: DatasetEntry) -> tuple[str, str]:
@@ -67,9 +73,7 @@ def checkout(entry: DatasetEntry, cache: Path) -> Path:
     owner, repo = url.rstrip("/").removesuffix(".git").split("/")[-2:]
     dest = Path(cache) / f"{owner}__{repo}@{commit}"
     if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".checkout-", dir=dest.parent) as scratch:
-            tmp = Path(scratch)
+        with new_directory(dest) as tmp:
             _git(tmp, "init", "-q")
             # 首次失败后尝试 HTTP/1.1。Retry once over HTTP/1.1.
             for options in ([], ["-c", "http.version=HTTP/1.1"]):
@@ -81,20 +85,18 @@ def checkout(entry: DatasetEntry, cache: Path) -> Path:
             else:
                 raise BuildError(f"cannot fetch {url} at {commit}: {failure}")
             _git(tmp, "checkout", "-q", "--detach", "FETCH_HEAD")
-            tmp.rename(dest)
-    if _git(dest, "rev-parse", "HEAD") != commit or _git(dest, "status", "--porcelain"):
-        raise BuildError(f"{dest} is not a clean checkout of {commit}")
+    clean = _git(dest, "rev-parse", "HEAD") == commit and not _git(dest, "status", "--porcelain")
+    _check(clean, f"{dest} is not a clean checkout of {commit}")
     return dest
 
 
 def _copy_tokenizer(root: Path, dest: Path) -> None:
     """Copy a weight directory except the weights, checking each file against SHA256SUMS."""
     for rel, digest in read_sha256sums(root).items():
-        if rel.endswith(WEIGHT_SUFFIXES):
-            continue
-        if sha256_file(root / rel) != digest:
-            raise BuildError(f"{root / rel} does not match its SHA256SUMS")
-        copy_relative(root, dest, rel)
+        if not rel.endswith(WEIGHT_SUFFIXES):
+            # 校验构建器实际读取的副本，短拷贝同样报错。Verify the copy the builder will read.
+            copy_relative(root, dest, rel)
+            _check(sha256_file(dest / rel) == digest, f"{root / rel} does not match its SHA256SUMS")
 
 
 def serve_inputs(
@@ -109,22 +111,17 @@ def serve_inputs(
     config["cache_dir"] = str(work / "datasets-cache")
     for repo, name in inputs.get("datasets", {}).items():
         dep = get_entry(name)
-        if dep.repo != repo:
-            raise BuildError(f"{entry.name}: input {repo} maps to {name}, which is {dep.repo}")
-        version = prepare_dataset(name, data_root)  # prepares it, or verifies the existing version
-        config["datasets"][repo] = {"revision": dep.revision, "path": str(version.raw_dir)}
-        record["datasets"][repo] = dict(
-            dataset=name, version=version.version, revision=dep.revision
-        )
+        _check(dep.repo == repo, f"{entry.name}: input {repo} maps to {name}, which is {dep.repo}")
+        version, revision = prepare_dataset(name, data_root), dep.revision
+        config["datasets"][repo] = {"revision": revision, "path": str(version.raw_dir)}
+        record["datasets"][repo] = dict(dataset=name, version=version.version, revision=revision)
     for repo, spec in inputs.get("tokenizers", {}).items():
-        if models_root is None:
-            raise BuildError(f"{entry.name}: tokenizer inputs need paths.models_root")
-        spec = {"weights": spec} if isinstance(spec, str) else spec  # or {weights, class}
-        rel = spec["weights"]
-        root = Path(models_root) / rel
-        source = json.loads((root / "SOURCE.json").read_text(encoding="utf-8"))
-        if source.get("repo") != repo:
-            raise BuildError(f"{entry.name}: {rel} holds {source.get('repo')}, not {repo}")
+        _check(models_root is not None, f"{entry.name}: tokenizer inputs need paths.models_root")
+        spec = {"weights": spec} if isinstance(spec, str) else spec
+        root = Path(models_root) / (rel := spec["weights"])
+        source = _read_json(root / "SOURCE.json")
+        actual = source.get("repo")
+        _check(actual == repo, f"{entry.name}: {rel} holds {actual}, not {repo}")
         dest = work / "tokenizers" / repo.replace("/", "__")
         _copy_tokenizer(root, dest)
         identity = {"revision": source["revision"]}
@@ -159,23 +156,20 @@ def verify_outputs(source: Path, tree: Path, specs: list[dict[str, Any]]) -> lis
     """
     rows = []
     for spec in specs:
-        manifest = spec["manifest"]
-        origin = {"manifest": manifest, "required": spec.get("required", True)}
-        table: Any = json.loads((source / manifest).read_text(encoding="utf-8"))
+        origin = {"manifest": spec["manifest"], "required": spec.get("required", True)}
+        table = _read_json(source / origin["manifest"])
         for key in spec["key"].split("."):
             table = table[key]
-        if "root" in spec:
-            expected = {f"{spec['root']}/{rel}": digest for rel, digest in table.items()}
-        else:
-            expected = {path: table[name] for name, path in spec["files"].items()}
+        # 目录和显式文件映射都按发布名查摘要。Look up both layouts by published name.
+        root = spec.get("root")
+        pairs = ((k, f"{root}/{k}") for k in table) if "root" in spec else spec["files"].items()
+        expected = {path: table[key] for key, path in pairs}
         for path, digest in expected.items():
-            built = sha256_file(tree / path) if (tree / path).is_file() else None
+            built = sha256_file(target) if (target := tree / path).is_file() else None
             rows.append({"file": path, "published": digest, "built": built, **origin})
     checked = [r for r in rows if r["required"]]
-    if not checked:
-        raise BuildError("params.build.verify lists no required published hashes")
-    wrong = [r["file"] for r in checked if r["built"] != r["published"]]
-    if wrong:
+    _check(bool(checked), "params.build.verify lists no required published hashes")
+    if wrong := [r["file"] for r in checked if r["built"] != r["published"]]:
         error = f"{len(wrong)} of {len(checked)} built files differ from the published hashes"
         raise BuildError(f"{error}: {', '.join(wrong)}")
     return rows
@@ -186,8 +180,7 @@ def keep_outputs(tree: Path, raw_dir: Path, patterns: list[str]) -> list[str]:
     kept = set()
     for pattern in patterns:
         matched = {p.relative_to(tree) for p in tree.glob(pattern) if p.is_file()}
-        if not matched:
-            raise BuildError(f"the build produced nothing matching {pattern}")
+        _check(bool(matched), f"the build produced nothing matching {pattern}")
         kept.update(matched)
     return sorted(copy_relative(tree, raw_dir, rel) for rel in kept)
 
@@ -209,67 +202,52 @@ def build(
     work = Path(work)
     tree = shutil.copytree(source, work / "tree", ignore=shutil.ignore_patterns(".git"))
     config, inputs = serve_inputs(entry, data_root, models_root, work)
-    config_path = work / "inputs.json"
+    config_path, log_path = work / "inputs.json", work / "build.log"
     config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    log_path = work / "build.log"
-    steps = [[str(part) for part in step] for step in spec["steps"]]
+    steps = [list(map(str, step)) for step in spec["steps"]]
     run_steps(steps, tree, config_path, log_path)
-    return {
-        "steps": [" ".join(step) for step in steps],
-        "inputs": inputs,
-        "environment": environment(),
-        "verified": verify_outputs(source, tree, spec["verify"]),
-        "log": log_path.read_text(encoding="utf-8"),
-    }
+    result = dict(steps=list(map(" ".join, steps)), inputs=inputs, environment=environment())
+    result["verified"] = verify_outputs(source, tree, spec["verify"])
+    result["log"] = log_path.read_text(encoding="utf-8")
+    return result
 
 
 def fetch_build(entry: DatasetEntry, data_root: Path, raw_dir: Path):
     """The fetcher for built entries: build beside the staging version, keep ``files``."""
     from metiscraft.config import resolve_paths
 
-    models_root = resolve_paths().models_root
     with tempfile.TemporaryDirectory(prefix=".build-", dir=Path(raw_dir).parent.parent) as tmp:
-        result = build(entry, data_root, models_root, Path(tmp))
-        files = keep_outputs(Path(tmp) / "tree", raw_dir, entry.files)
-    verified = result.pop("verified")
-    log = result.pop("log")
-    required = [row for row in verified if row["required"]]
-    reference = [row for row in verified if not row["required"]]
-    result["verified"] = {
-        "files": len(required),
-        "manifests": sorted({row["manifest"] for row in required}),
-    }
-    if reference:
-        result["verified"]["reference"] = {
-            "files": len(reference),
-            "differ": [row["file"] for row in reference if row["built"] != row["published"]],
-        }
-    return FetchResult(
-        files=files,
-        source={"build": result},
-        manifests={"build_verification.json": {"files": verified}, "build.log": log},
-    )
+        work = Path(tmp)
+        result = build(entry, data_root, resolve_paths().models_root, work)
+        files = keep_outputs(work / "tree", raw_dir, entry.files)
+    verified, log = result["verified"], result.pop("log")
+    # 多个文件可归属同一清单。Count required files before deduplicating manifests.
+    manifests = [row["manifest"] for row in verified if row["required"]]
+    result["verified"] = {"files": len(manifests), "manifests": sorted(set(manifests))}
+    if reference := [row for row in verified if not row["required"]]:
+        different = [r["file"] for r in reference if r["built"] != r["published"]]
+        result["verified"]["reference"] = {"files": len(reference), "differ": different}
+    evidence = {"build_verification.json": {"files": verified}, "build.log": log}
+    return FetchResult(files, source={"build": result}, manifests=evidence)
 
 
 def _serve(config: dict[str, Any]) -> None:
     """Answer the builders' Hub loads from the declared local copies, and refuse the rest."""
 
-    def local(kind: str, name: Any, revision: str | None) -> str:
-        spec = config[kind].get(str(name))
-        if spec is None:
+    def local(kind: str, name: Any, revision: str | None) -> dict[str, Any]:
+        if (spec := config[kind].get(str(name))) is None:
             raise RuntimeError(f"{name} is not declared in params.build.inputs.{kind}")
         if revision not in (None, spec["revision"]):
             raise RuntimeError(f"{name}: asked for {revision}, registry pins {spec['revision']}")
-        return spec["path"]
+        return spec
 
     with suppress(ImportError):
         import datasets
 
-        load_dataset = datasets.load_dataset
+        load_dataset = partial(datasets.load_dataset, cache_dir=config["cache_dir"])
 
         def served_load_dataset(path, name=None, *args, revision=None, **kwargs):
-            kwargs.setdefault("cache_dir", config["cache_dir"])
-            return load_dataset(local("datasets", path, revision), name, *args, **kwargs)
+            return load_dataset(local("datasets", path, revision)["path"], name, *args, **kwargs)
 
         datasets.load_dataset = served_load_dataset
     with suppress(ImportError):
@@ -278,18 +256,17 @@ def _serve(config: dict[str, Any]) -> None:
         from_pretrained = transformers.AutoTokenizer.from_pretrained
 
         def served_from_pretrained(name, *args, revision=None, local_files_only=None, **kwargs):
-            path = local("tokenizers", name, revision)
-            named = config["tokenizers"][str(name)].get("class")
+            spec = local("tokenizers", name, revision)
+            named = spec.get("class")
             load = getattr(transformers, named).from_pretrained if named else from_pretrained
-            return load(path, *args, **kwargs)
+            return load(spec["path"], *args, **kwargs)
 
         transformers.AutoTokenizer.from_pretrained = served_from_pretrained
 
 
 def _main(argv: list[str]) -> None:
-    config = json.loads(Path(argv[0]).read_text(encoding="utf-8"))
     script = Path(argv[1]).resolve()
-    _serve(config)
+    _serve(_read_json(Path(argv[0])))
     sys.argv = [str(script), *argv[2:]]
     sys.path.insert(0, str(script.parent))  # as `python <script>` does, for sibling imports
     runpy.run_path(str(script), run_name="__main__")

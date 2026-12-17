@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 import logging
 from contextlib import contextmanager
 from typing import Any
@@ -20,24 +19,24 @@ def process_group_scope():
     collective: a failed rank must not enter another barrier during cleanup.
     """
     initialized_before = dist.is_initialized()
+    succeeded = False
     try:
         yield
-    except BaseException:
+        succeeded = True
+    finally:
         if not initialized_before and dist.is_initialized():
             try:
                 dist.destroy_process_group()
             except Exception:
+                if succeeded:
+                    raise
                 LOGGER.exception("Process-group cleanup failed while handling the original error")
-        raise
-    else:
-        if not initialized_before and dist.is_initialized():
-            dist.destroy_process_group()
 
 
 def init_process_group(backend: str, **kwargs: Any) -> None:
-    # PyTorch's public autograd collectives bind group.WORLD in function defaults.
-    # DDP/Dynamo may first import them after a group exists, retaining that group
-    # and its Gloo threads until interpreter shutdown. Load them before creation.
+    # 创建组前导入集合通信函数，避免默认参数持有组及其工作线程。
+    # Import collectives before creation so defaults never retain a live Gloo group.
     if backend == "gloo":
-        importlib.import_module("torch.distributed.nn.functional")
+        import torch.distributed.nn.functional  # noqa: F401
+
     dist.init_process_group(backend, **kwargs)

@@ -14,9 +14,10 @@ from tests.modeling.tiny import tiny_tokenizer
 
 @pytest.fixture
 def predictor(monkeypatch):
-    def scores(model, rows, *args, **kwargs):
+    def scores(self, rows, batch_size, **kwargs):
         return [
             {
+                "id": r.id,
                 "task_id": r.task_id,
                 "kind": "choice",
                 "scores": [1.0, 0.0],
@@ -25,7 +26,8 @@ def predictor(monkeypatch):
             for r in rows
         ]
 
-    monkeypatch.setattr("metiscraft.serve.predictor.predict", scores)
+    # 只替换模型打分，保留真实的路由与校准。Stub scoring, keep routing and calibration.
+    monkeypatch.setattr(Predictor, "_scores", scores)
     return Predictor(
         SimpleNamespace(readout=ReadoutConfig(kind="answer_token")),
         tiny_tokenizer(),

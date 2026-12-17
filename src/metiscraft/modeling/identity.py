@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from metiscraft.data import store
-from metiscraft.data.store import IntegrityError
+from metiscraft.data.store import IntegrityError, _check
 
 SCHEMA = "metiscraft-base/1"
 _SOURCE = "SOURCE.json"
@@ -24,15 +24,17 @@ _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".gguf", ".h5", ".msgpack")
 
 
+# 禁止盘符、反斜杠和控制符，不允许空路径段或目录跳转。
+# Reject drive prefixes, backslashes, controls and ambiguous POSIX segments.
+_UNSAFE_PATH = re.compile(r"^[A-Za-z]:|[\\\x00-\x1f\x7f]|(?:^|/)\.{0,2}(?:/|$)")
+_VOCAB = ("tokenizer.json", "tekken.json", "vocab*", "*.model", "*.tiktoken", "tokenizer*.vocab")
+_MODEL_SUFFIXES = _WEIGHT_SUFFIXES + (".json", ".model", ".tiktoken", ".jinja", ".j2", ".py")
+_CONFIG = ("config", "generation_config", "chat_template")
+_PREFIXES = _CONFIG + ("tokenizer", "vocab", "merges", "special_tokens", "added_tokens")
+
+
 def _relative_name(value: Any) -> str:
-    """Accept only unambiguous relative POSIX paths, on every host platform."""
-    # 空分段也包含绝对路径开头的斜杠。Empty parts also catch a leading slash.
-    if (
-        not isinstance(value, str)
-        or re.match(r"^[A-Za-z]:", value)
-        or re.search(r"[\\\x00-\x1f\x7f]", value)
-        or any(part in {"", ".", ".."} for part in value.split("/"))
-    ):
+    if not isinstance(value, str) or _UNSAFE_PATH.search(value):
         raise IntegrityError(f"unsafe relative file path: {value!r}")
     return value
 
@@ -40,49 +42,31 @@ def _relative_name(value: Any) -> str:
 def _is_model_file(relative: str) -> bool:
     if relative.startswith(".cache/huggingface/download/"):
         return False
-    path = PurePosixPath(relative)
-    name = path.name
-    return (
-        name.endswith(_WEIGHT_SUFFIXES)
-        or name.endswith((".json", ".model", ".tiktoken", ".jinja", ".j2", ".py"))
-        or name.startswith(("config", "generation_config", "chat_template"))
-        or name.startswith(("tokenizer", "vocab", "merges", "special_tokens", "added_tokens"))
-        or "chat_templates" in path.parts
-    )
+    *dirs, name = relative.split("/")
+    return name.startswith(_PREFIXES) or name.endswith(_MODEL_SUFFIXES) or "chat_templates" in dirs
 
 
 def _require_components(files: dict[str, str]) -> None:
     for required in (_SOURCE, "config.json"):
-        if required not in files:
-            raise IntegrityError(f"base identity is missing {required}")
-    if not any(name.endswith(_WEIGHT_SUFFIXES) for name in files):
-        raise IntegrityError("base identity is missing model weights")
-    names = {PurePosixPath(name).name for name in files}
-    if not any(
-        name in {"tokenizer.json", "tekken.json"}
-        or name.startswith("vocab")
-        or name.endswith((".model", ".tiktoken"))
-        or (name.startswith("tokenizer") and name.endswith(".vocab"))
-        for name in names
-    ):
-        raise IntegrityError("base identity is missing tokenizer vocabulary or model")
+        _check(required in files, f"base identity is missing {required}")
+    weights = any(name.endswith(_WEIGHT_SUFFIXES) for name in files)
+    _check(weights, "base identity is missing model weights")
+    vocab = any(p.match(pattern) for p in map(PurePosixPath, files) for pattern in _VOCAB)
+    _check(vocab, "base identity is missing tokenizer vocabulary or model")
 
 
 def _inventory(root: Path) -> dict[str, Path]:
     # 解析真实路径会掩盖上级链接。Check ancestors before resolving any links.
-    for part in (root, *root.parents):
-        if part.is_symlink():
-            raise IntegrityError(f"symlinks are not allowed in a base path: {part}")
-    if not root.is_dir():
-        raise IntegrityError(f"{root}: base must be an existing local directory")
-
-    return {
-        _relative_name(path.relative_to(root).as_posix()): path
-        for path in store.list_files(root, include_sums=True)
-    }
+    if link := next((p for p in (root, *root.parents) if p.is_symlink()), None):
+        raise IntegrityError(f"symlinks are not allowed in a base path: {link}")
+    _check(root.is_dir(), f"{root}: base must be an existing local directory")
+    paths = store.list_files(root, include_sums=True)
+    return {_relative_name(p.relative_to(root).as_posix()): p for p in paths}
 
 
 def _identity(files: dict[str, str]) -> dict[str, Any]:
+    # 读取清单与核验已保存摘要时执行相同校验。Validate both captured and saved identities.
+    _require_components(files)
     payload = {"schema": SCHEMA, "files": dict(sorted(files.items()))}
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return {**payload, "sha256": hashlib.sha256(canonical).hexdigest()}
@@ -93,11 +77,9 @@ def _check_indices(files: dict[str, Path]) -> None:
         if not name.endswith((".safetensors.index.json", ".bin.index.json")):
             continue
         index = json.loads(path.read_text(encoding="utf-8"))
-        weight_map = index.get("weight_map") if isinstance(index, dict) else None
-        if not isinstance(weight_map, dict) or not weight_map:
-            raise IntegrityError(f"{name}: expected a nonempty weight_map")
-        for shard in weight_map.values():
-            shard = _relative_name(shard)
+        shards = index.get("weight_map", {}) if isinstance(index, dict) else {}
+        _check(isinstance(shards, dict) and bool(shards), f"{name}: expected a nonempty weight_map")
+        for shard in map(_relative_name, shards.values()):
             if not shard.endswith(_WEIGHT_SUFFIXES) or shard not in files:
                 raise IntegrityError(f"{name}: missing or invalid weight shard {shard!r}")
 
@@ -113,22 +95,18 @@ def capture_identity(path: str | Path) -> dict[str, Any]:
     root = Path(path).expanduser().absolute()
     try:
         actual = _inventory(root)
-        if _SOURCE not in actual:
-            raise IntegrityError(f"{root}: missing {_SOURCE}")
-        source_bytes = actual[_SOURCE].read_bytes()
-        if not isinstance(json.loads(source_bytes), dict):
-            raise IntegrityError(f"{_SOURCE} must contain a JSON object")
+        _check(_SOURCE in actual, f"{root}: missing {_SOURCE}")
+        source = actual[_SOURCE].read_bytes()
+        _check(isinstance(json.loads(source), dict), f"{_SOURCE} must contain a JSON object")
         listed = store.read_sha256sums(root, check_name=_relative_name)
-        selected = {name for name in actual if _is_model_file(name)}
+        selected = set(filter(_is_model_file, actual))
         store.verify_files(root, listed, actual, model_files=selected - {_SOURCE})
         # 旧版清单可能没有来源记录。Legacy manifests may omit the source record.
-        source_digest = hashlib.sha256(source_bytes).hexdigest()
-        if listed.setdefault(_SOURCE, source_digest) != source_digest:
-            raise IntegrityError(f"{_SOURCE} changed during identity capture")
-        identity_files = {name: listed[name] for name in selected}
-        _require_components(identity_files)
+        sha = hashlib.sha256(source).hexdigest()
+        _check(listed.setdefault(_SOURCE, sha) == sha, f"{_SOURCE} changed during identity capture")
+        identity = _identity({name: listed[name] for name in selected})
         _check_indices(actual)
-        return _identity(identity_files)
+        return identity
     except (OSError, UnicodeError, ValueError) as error:
         raise IntegrityError(f"{root}: cannot verify base files: {error}") from error
 
@@ -141,22 +119,15 @@ def verify_identity(path: str | Path, expected: dict[str, Any]) -> None:
     """
     if not isinstance(expected, dict) or set(expected) != {"schema", "files", "sha256"}:
         raise IntegrityError("missing or malformed base identity")
-    if expected["schema"] != SCHEMA:
-        raise IntegrityError(f"unsupported base identity schema: {expected['schema']!r}")
-    files = expected["files"]
+    schema, files = expected["schema"], expected["files"]
+    _check(schema == SCHEMA, f"unsupported base identity schema: {schema!r}")
     if not isinstance(files, dict) or not files:
         raise IntegrityError("base identity files must be a nonempty mapping")
     for name, digest in files.items():
         _relative_name(name)
         if not isinstance(digest, str) or _HEX.fullmatch(digest) is None:
             raise IntegrityError(f"invalid recorded SHA256 for {name}")
-    _require_components(files)
-    if expected["sha256"] != _identity(files)["sha256"]:
-        raise IntegrityError("base identity summary does not match its recorded files")
+    digest = _identity(files)["sha256"]
+    _check(expected["sha256"] == digest, "base identity summary does not match its recorded files")
     current = capture_identity(path)["files"]
-    if current != files:
-        problems = [f"missing {name}" for name in sorted(files.keys() - current.keys())]
-        problems.extend(f"added {name}" for name in sorted(current.keys() - files.keys()))
-        shared = files.keys() & current.keys()
-        problems.extend(f"changed {key}" for key in sorted(shared) if files[key] != current[key])
-        raise IntegrityError("base identity mismatch: " + "; ".join(problems))
+    store._check_files("base identity mismatch", files, current, identity=True)

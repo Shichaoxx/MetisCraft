@@ -16,8 +16,10 @@ they always land in the same split. ``model`` is not required when reading datas
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
+from metiscraft import _require
 from metiscraft.data import contract
 from metiscraft.data.contract import Option, Question, Record, Supervision, as_text
 
@@ -28,46 +30,39 @@ class JevFormatError(ValueError):
     """A request or gold answer does not follow the Jev typed-decision format."""
 
 
+_check = partial(_require, error=JevFormatError)
+
+
 def question_from_jev(name: str, spec: dict[str, Any]) -> Question:
-    kind = spec.get("type")
-    if kind not in SUPPORTED_TYPES:
-        raise JevFormatError(f"question {name!r}: type {kind!r} is not supported")
-    criteria = spec.get("criteria")
+    kind, criteria = spec.get("type"), spec.get("criteria")
+    prefix = f"question {name!r}:"
+    _check(kind in SUPPORTED_TYPES, f"{prefix} type {kind!r} is not supported")
     if kind == "noul":
-        if criteria is not None and not isinstance(criteria, dict):
-            raise JevFormatError(f"question {name!r}: noul criteria must be an object")
         if criteria is not None:
+            _check(isinstance(criteria, dict), f"{prefix} noul criteria must be an object")
             criteria = {str(k).lower(): as_text(v) for k, v in criteria.items()}
         return Question(type=kind, criteria=criteria)
-    if kind == "choice" and (not isinstance(criteria, dict) or not criteria):
-        raise JevFormatError(
-            f"question {name!r}: choice criteria must be an object mapping option names "
-            "to descriptions"
-        )
-    if kind == "score" and (not isinstance(criteria, list) or not criteria):
-        raise JevFormatError(f"question {name!r}: score criteria must be a non-empty array")
+    choice = kind == "choice"
+    expected = "an object mapping option names to descriptions" if choice else "a non-empty array"
+    valid = isinstance(criteria, dict if choice else list) and bool(criteria)
+    _check(valid, f"{prefix} {kind} criteria must be {expected}")
     # 等级使用位置作编号，单选保留上游选项名。Use positions for scores and names for choices.
-    items = criteria.items() if kind == "choice" else enumerate(criteria)
+    items = criteria.items() if choice else enumerate(criteria)
     options = [Option(id=str(k), text=None if v in (None, "") else as_text(v)) for k, v in items]
-    if kind == "choice":
-        return Question(type=kind, options=options)
-    return Question(type=kind, levels=options)
+    return Question(type=kind, options=options) if choice else Question(type=kind, levels=options)
 
 
 def parse_request(request: dict[str, Any]) -> tuple[Any, dict[str, Question], dict[str, str]]:
-    if "state" not in request:
-        raise JevFormatError("a request needs a state")
+    _check("state" in request, "a request needs a state")
     return request["state"], *parse_questions(request.get("questions"))
 
 
 def parse_questions(questions: Any) -> tuple[dict[str, Question], dict[str, str]]:
     if not isinstance(questions, dict) or not questions:
         raise JevFormatError("a request needs a non-empty questions object")
-    parsed: dict[str, Question] = {}
-    instructions: dict[str, str] = {}
+    parsed, instructions = {}, {}
     for name, spec in questions.items():
-        if not isinstance(spec, dict):
-            raise JevFormatError(f"question {name!r} must be an object")
+        _check(isinstance(spec, dict), f"question {name!r} must be an object")
         parsed[name] = question_from_jev(name, spec)
         instructions[name] = as_text(spec.get("instructions", ""))
     return parsed, instructions
@@ -75,32 +70,27 @@ def parse_questions(questions: Any) -> tuple[dict[str, Question], dict[str, str]
 
 def supervision_from_gold(question: Question, gold: dict[str, Any]) -> Supervision:
     """Preserve explicit hard gold; probabilities alone never invent hard truth."""
-    probs = gold.get("probabilities")
-    has_label = "label" in gold
-    label = gold.get("label")
-    kind = question.type
+    kind, probs = question.type, gold.get("probabilities")
+    has_label, label = "label" in gold, gold.get("label")
     if kind == "noul":
         p = gold.get("probability_true", gold.get("probability"))
         if p is None and isinstance(probs, dict):
             p = probs.get("true")
-        if not has_label and p is None:
-            raise JevFormatError("noul gold needs a label or probability_true")
+        _check(has_label or p is not None, "noul gold needs a label or probability_true")
         if has_label and not isinstance(label, bool):
-            if not isinstance(label, str) or label.strip().lower() not in {"true", "false"}:
-                raise JevFormatError("noul gold label must be a boolean or true/false")
-            label = label.strip().lower() == "true"
+            text = label.strip().lower() if isinstance(label, str) else None
+            _check(text in ("true", "false"), "noul gold label must be a boolean or true/false")
+            label = text == "true"
         soft = None if p is None else [float(p)]
     else:
         answers = question.options or question.levels or []
         soft = [float(probs.get(o.id, 0.0)) for o in answers] if isinstance(probs, dict) else None
-        if not has_label and soft is None:
-            raise JevFormatError(f"{kind} gold needs a label or probabilities")
+        _check(has_label or soft is not None, f"{kind} gold needs a label or probabilities")
         if kind == "choice":
             label = None if label is None else str(label)
         elif has_label:
             error = "score gold label must be an integer level index"
-            if isinstance(label, bool) or not isinstance(label, (int, str)):
-                raise JevFormatError(error)
+            _check(isinstance(label, (int, str)) and not isinstance(label, bool), error)
             try:
                 label = int(label)
             except ValueError as exc:
@@ -125,24 +115,16 @@ def records_from_questions(
     """允许同一划分的样本复用已解析的题目。Reuse parsed questions within a split."""
     input_hash = contract.content_hash(state) if provenance is not None else None
     records = []
-    for name in sorted(questions):
-        question = questions[name]
-        supervision = supervision_from_gold(question, gold[name]) if gold and name in gold else None
+    for name, question in sorted(questions.items()):
+        sup = supervision_from_gold(question, gold[name]) if gold and name in gold else None
         prov = None
         if provenance is not None:
             extra = {**provenance.get("extra", {}), "question_name": name}
             prov = {**provenance, "input_hash": input_hash, "extra": extra}
-        records.append(
-            Record(
-                id=f"{request_id}:{name}",
-                task_id=task_id,
-                input=contract.Input(query=instructions[name], context={"state": state}),
-                question=question,
-                group=contract.Group(id=request_id, split_key=request_id),
-                supervision=supervision,
-                provenance=prov,
-            )
-        )
+        source = contract.Input(query=instructions[name], context={"state": state})
+        group = contract.Group(id=request_id, split_key=request_id)
+        fields = dict(id=f"{request_id}:{name}", task_id=task_id, input=source, question=question)
+        records.append(Record(**fields, group=group, supervision=sup, provenance=prov))
     return records
 
 

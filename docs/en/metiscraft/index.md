@@ -18,6 +18,7 @@ These commands use the **0.2.0rc1 source**. Prepare the inputs in the CPU tutori
 | --- | --- | --- |
 | `recipe.yaml` | `config check` verifies the recipe, data and local base | Dataset version, base hash and output root |
 | `artifact/` and `records.jsonl` | [Predict in batches](../serving.md#streaming) with `--batch-size` | `predictions.jsonl` in input order |
+| `artifact/` and a prepared dataset | [Evaluate and export](../serving.md#report) with `--output-dir dev-eval` | Aggregate metrics and per-split predictions for `report` |
 | `eval/dev.predictions.jsonl` | [Inspect errors by class](../serving.md#report) without loading weights | `per_class` and `confusions` with support and error directions |
 
 For editor completions, run `metiscraft config schema > recipe.schema.json` and associate the JSON Schema with recipe YAML. Run `config check` for cross-field constraints and local file checks.

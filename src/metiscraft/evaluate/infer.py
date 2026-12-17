@@ -6,7 +6,8 @@ so the stored scores sit on the data's own prior scale even when training reweig
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import ExitStack
 from itertools import islice
 from typing import Any
 
@@ -15,7 +16,7 @@ import torch
 from metiscraft.data.contract import Record
 from metiscraft.judgments import target_vector
 from metiscraft.modeling.prompts import choices_of
-from metiscraft.train.collate import Collator, to_device
+from metiscraft.train.collate import Collator, _forward, _records, to_device
 
 
 def batches(rows, batch_size: int):
@@ -25,24 +26,24 @@ def batches(rows, batch_size: int):
     # CLI 或调用者已经切好的一批直接复用。Reuse pre-batched lists from callers.
     if isinstance(rows, list) and 0 < len(rows) <= batch_size:
         yield rows
-        return
-    source = iter(rows)
-    while batch := list(islice(source, batch_size)):
-        yield batch
+    else:
+        source = iter(rows)
+        yield from iter(lambda: list(islice(source, batch_size)), [])
 
 
 def record_fields(record: Record) -> dict[str, Any]:
     """先验与模型按同一候选顺序对齐。Use the same option order for prior and model."""
-    return {
-        "id": record.id,
-        "task_id": record.task_id,
-        "kind": record.question.type,
-        "choice_ids": [c.id for c in choices_of(record)],
-    }
+    choices = [c.id for c in choices_of(record)]
+    return dict(id=record.id, task_id=record.task_id, kind=record.question.type, choice_ids=choices)
+
+
+def predict(model, rows, collator, **options) -> list[dict[str, Any]]:
+    """保留原有列表接口。Keep the list-returning interface."""
+    return list(iter_predictions(model, rows, collator, **options))
 
 
 @torch.no_grad()
-def predict(
+def iter_predictions(
     model: torch.nn.Module,
     rows: Iterable[dict[str, Any] | Record],
     collator: Collator,
@@ -53,37 +54,29 @@ def predict(
     usage: dict[str, int] | None = None,
     supervised: bool = True,
     offsets: Mapping[str, float] | None = None,
-) -> list[dict[str, Any]]:
-    was_training = model.training
-    if was_training:
-        model.eval()
+) -> Iterator[dict[str, Any]]:
+    """每批恢复模型状态后再交给调用者。Restore model state before yielding a batch."""
     use_bf16 = bf16 and device.type == "cuda"
-    out: list[dict[str, Any]] = []
-    try:
-        for group in batches(rows, batch_size):
-            chunk = [r if isinstance(r, Record) else Record.model_validate(r) for r in group]
-            batch = collator(chunk, targets=False)
-            if usage is not None:
-                # 在 CPU 统计非填充位置，含每条候选序列。Count all unpadded pair rows on CPU.
-                usage["input_tokens"] += int(batch["attention_mask"].sum())
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=use_bf16):
-                scores = model(to_device(batch, device))
-            scores = scores.float().cpu()
-            # 一批只跨一次张量与 Python 的边界。Convert scores to lists once per batch.
-            if offsets:
-                shifts = [offsets.get(rec.question.type, 0.0) for rec in chunk]
-                scores = scores - scores.new_tensor(shifts)[:, None]
-            for rec, values in zip(chunk, scores.tolist(), strict=True):
-                entry = record_fields(rec)
-                entry["scores"] = values[: rec.target_size()]
-                if supervised and rec.supervision is not None:
-                    entry["target"] = target_vector(rec)
-                    entry["labels"] = rec.supervision.labels
-                    entry["has_hard_label"] = rec.hard_label_status()
-                    if rec.supervision.soft is not None:
-                        entry["soft"] = list(rec.supervision.soft)
-                out.append(entry)
-    finally:
-        if was_training:
-            model.train()
-    return out
+    for group in batches(rows, batch_size):
+        chunk = _records(group)
+        batch = collator(chunk, targets=False)
+        if usage is not None:
+            # 在 CPU 统计非填充位置，含每条候选序列。Count all unpadded pair rows on CPU.
+            usage["input_tokens"] += int(batch["attention_mask"].sum())
+        with ExitStack() as mode:
+            if model.training:
+                mode.callback(model.train)
+                model.eval()
+            scores = _forward(model, to_device(batch, device), use_bf16).cpu()
+        if offsets:
+            shifts = [offsets.get(rec.question.type, 0.0) for rec in chunk]
+            scores = scores - scores.new_tensor(shifts)[:, None]
+        for rec, values in zip(chunk, scores.tolist(), strict=True):
+            entry = record_fields(rec)
+            entry["scores"] = values[: rec.target_size()]
+            if supervised and (sup := rec.supervision) is not None:
+                entry.update(target=target_vector(rec), labels=sup.labels)
+                entry["has_hard_label"] = rec.hard_label_status()
+                if sup.soft is not None:
+                    entry["soft"] = list(sup.soft)
+            yield entry

@@ -6,7 +6,6 @@ import json
 import os
 import platform
 import subprocess
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -14,32 +13,26 @@ from typing import Any
 import torch
 
 from metiscraft import __version__
+from metiscraft.config import _read_json
 from metiscraft.data.store import IntegrityError, sha256_file, verify_sha256sums, write_sha256sums
 
 ARTIFACT_FORMAT = "metiscraft-artifact/2"
-NON_COMMERCIAL_TERMS = {
-    "non_commercial",
-    "research_only",
-    "license_unspecified",
-    "teacher_unknown",
-    "eval_only_no_train",
-}
+# 先列用途限制，再列授权或来源不明的标记。Group usage restrictions and missing provenance.
+NON_COMMERCIAL_TERMS = {"non_commercial", "research_only", "eval_only_no_train"}
+NON_COMMERCIAL_TERMS.update({"license_unspecified", "teacher_unknown"})
 COMMERCIAL_NEUTRAL_TERMS = {"attribution", "share_alike", "pii_possible", "soft_attributes"}
 
 
 def write_json(path: Path, obj: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(obj, indent=2, ensure_ascii=False, default=str, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    text = json.dumps(obj, indent=2, ensure_ascii=False, default=str, allow_nan=False)
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 def _git(root: Path, *args: str) -> str | None:
     try:
-        return subprocess.check_output(
-            ["git", *args], cwd=root, stderr=subprocess.DEVNULL, text=True
-        )
+        cmd = ["git", *args]
+        return subprocess.check_output(cmd, cwd=root, stderr=subprocess.DEVNULL, text=True)
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -51,10 +44,10 @@ def checkout_of(module: Path) -> Path | None:
     repository (a virtual environment inside a project), whose commit is not ours.
     """
     src = Path(module).resolve().parent.parent
-    root = src.parent
-    if src.name != "src" or not (root / "pyproject.toml").is_file():
+    root, project = src.parent, src.parent / "pyproject.toml"
+    if src.name != "src" or not project.is_file():
         return None
-    if 'name = "metiscraft"' not in (root / "pyproject.toml").read_text(encoding="utf-8"):
+    if 'name = "metiscraft"' not in project.read_text(encoding="utf-8"):
         return None
     top = _git(root, "rev-parse", "--show-toplevel")
     return root if top is not None and Path(top.strip()).resolve() == root else None
@@ -62,28 +55,20 @@ def checkout_of(module: Path) -> Path | None:
 
 def git_info() -> tuple[dict[str, Any], str]:
     root = checkout_of(Path(__file__))
-    commit = _git(root, "rev-parse", "HEAD") if root is not None else None
-    if commit is None:
+    if root is None or (commit := _git(root, "rev-parse", "HEAD")) is None:
         return {"commit": None, "source": "installed package", "version": __version__}, ""
-    status = _git(root, "status", "--porcelain") or ""
-    diff = _git(root, "diff", "HEAD") or ""
-    return {"commit": commit.strip(), "dirty": bool(status.strip())}, diff
+    dirty = bool((_git(root, "status", "--porcelain") or "").strip())
+    return {"commit": commit.strip(), "dirty": dirty}, _git(root, "diff", "HEAD") or ""
 
 
 def env_info() -> dict[str, Any]:
     import peft
     import transformers
 
-    info: dict[str, Any] = {
-        "metiscraft": __version__,
-        "python": sys.version.split()[0],
-        "platform": platform.platform(),
-        "torch": torch.__version__,
-        "transformers": transformers.__version__,
-        "peft": peft.__version__,
-        "cuda_available": torch.cuda.is_available(),
-        "conda_env": os.environ.get("CONDA_DEFAULT_ENV"),
-    }
+    info: dict[str, Any] = dict(metiscraft=__version__, python=platform.python_version())
+    info["platform"] = platform.platform()
+    info.update({m.__name__: m.__version__ for m in (torch, transformers, peft)})
+    info.update(cuda_available=torch.cuda.is_available(), conda_env=os.getenv("CONDA_DEFAULT_ENV"))
     if info["cuda_available"]:
         info["cuda"] = torch.version.cuda
         info["devices"] = [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())]
@@ -103,19 +88,19 @@ def commercial_use(terms: list[str]) -> bool | None:
     True means no recognized restriction flag, not a licence or permission grant.
     """
     flags = set(terms)
-    if flags & NON_COMMERCIAL_TERMS:
+    if not flags.isdisjoint(NON_COMMERCIAL_TERMS):
         return False
     return True if flags <= COMMERCIAL_NEUTRAL_TERMS else None
 
 
 def notice_text(meta: dict[str, Any]) -> str:
     base = meta.get("base", {})
-    source = base.get("source") or {}
-    data = meta.get("dataset", {})
-    eligibility = commercial_use(data.get("terms") or [])
-    if meta.get("commercial_use") is False or eligibility is False:
+    source, data = base.get("source") or {}, meta.get("dataset", {})
+    terms = data.get("terms") or []
+    recorded, eligibility = meta.get("commercial_use"), commercial_use(terms)
+    if recorded is False or eligibility is False:
         status = "Commercial use is NOT permitted by the recorded restriction flags."
-    elif meta.get("commercial_use") is True and eligibility is True:
+    elif recorded is True and eligibility is True:
         status = "No recognized non-commercial restriction flags were recorded."
     else:
         status = "Commercial-use eligibility is unverified; review all declared terms."
@@ -127,7 +112,7 @@ The base model's own licence applies to the base weights and to derived weights.
 
 Training data: {data.get("name")}@{data.get("version")}
   licence: {data.get("license")}
-  terms: {", ".join(data.get("terms") or []) or "none"}
+  terms: {", ".join(terms) or "none"}
 
 {status}
 These flags do not grant permission; review the data and base model licences.
@@ -138,7 +123,7 @@ def save_artifact(model: torch.nn.Module, artifact_dir: Path, meta: dict[str, An
     from safetensors.torch import save_file
 
     artifact_dir.mkdir(parents=True, exist_ok=False)
-    backbone = model.backbone
+    backbone: Any = model.backbone
     if hasattr(backbone, "peft_config"):
         backbone.save_pretrained(artifact_dir / "adapter")
     elif meta.get("finetune", {}).get("kind") == "full":
@@ -157,11 +142,16 @@ def artifact_sha(artifact_dir: Path) -> str:
     return sha256_file(artifact_dir / "SHA256SUMS")
 
 
+def _read_sealed(directory: Path, name: str) -> dict[str, Any]:
+    """模型和校准共用先校验后读取的顺序。Verify both kinds of sealed payload before reading."""
+    verify_sha256sums(directory)
+    return _read_json(directory / name)
+
+
 def read_artifact_meta(artifact_dir: Path) -> dict[str, Any]:
-    verify_sha256sums(artifact_dir)
-    meta = json.loads((artifact_dir / "artifact.json").read_text(encoding="utf-8"))
-    if meta.get("format") not in {"metiscraft-artifact/1", ARTIFACT_FORMAT}:
-        raise IntegrityError(f"{artifact_dir}: unknown artifact format {meta.get('format')!r}")
+    meta = _read_sealed(artifact_dir, "artifact.json")
+    if (version := meta.get("format")) not in {"metiscraft-artifact/1", ARTIFACT_FORMAT}:
+        raise IntegrityError(f"{artifact_dir}: unknown artifact format {version!r}")
     return meta
 
 
@@ -174,8 +164,7 @@ def save_calibration(calibration: dict[str, Any], out_dir: Path, parent: Path, s
 
 
 def load_calibration(calibration_dir: Path, parent: Path) -> dict[str, Any]:
-    verify_sha256sums(calibration_dir)
-    payload = json.loads((calibration_dir / "calibration.json").read_text(encoding="utf-8"))
+    payload = _read_sealed(calibration_dir, "calibration.json")
     if payload.get("parent_artifact_sha256") != artifact_sha(parent):
         raise IntegrityError(f"{calibration_dir} was not fitted for {parent}")
     return payload

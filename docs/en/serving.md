@@ -53,11 +53,17 @@ for row in predictor.iter_records(read_jsonl(Path("records.jsonl")), batch_size=
 
 ## Inspect classification errors { #report }
 
-Use this candidate with saved **evaluation** rows containing scores and supervision. Ordinary `predict` output lacks gold labels and cannot be used here.
+If the run already has `eval/dev.predictions.jsonl`, use `metiscraft report "$RUN/eval/dev.predictions.jsonl"` directly. With just an artifact, run these commands from the quickstart directory after importing the data.
 
 ```bash
-metiscraft report "$RUN/eval/dev.predictions.jsonl" --output classes.json
+METISCRAFT_DATA_ROOT=./data metiscraft eval "$RUN/artifact" quickstart \
+  --version synthetic-v1 --split dev --batch-size 4 --output-dir dev-eval
+metiscraft report dev-eval/dev.predictions.jsonl --output classes.json
 ```
+
+`--output-dir` requires a new directory. After all splits succeed, it contains `metrics.json` and one `<split>.predictions.jsonl` per split. Each row contains IDs, candidate order, raw scores and available supervision. Input text is omitted. Review IDs and labels before sharing. Ordinary `predict` output lacks gold labels. Use `--output metrics.json` for aggregate metrics alone.
+
+Evaluation accumulates global metrics across batches. Exact binary AUC retains scores and labels for ranking. Temperature fitting during training still retains calibration examples.
 
 Check `n_hard / n` for coverage, then inspect `groups` for macro and support-weighted F1 by task, judgment type and candidate set. Choice and multi-label candidates align by ID after reordering. Score levels retain order. The report uses raw scores because positive temperature scaling preserves ranks and signs.
 

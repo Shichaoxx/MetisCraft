@@ -18,14 +18,11 @@ class ScalarHead(nn.Module):
 
     def __init__(self, hidden_size: int, width: int, dropout: float = 0.0) -> None:
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(hidden_size, width),
-            nn.GELU(),
-            nn.Dropout(dropout),
-            nn.Linear(width, 1),
-        )
-        nn.init.normal_(self.net[3].weight, std=0.02)
-        nn.init.zeros_(self.net[3].bias)
+        # 保持初始化顺序和旧权重键名。Keep initialization order and checkpoint keys.
+        hidden, output = nn.Linear(hidden_size, width), nn.Linear(width, 1)
+        self.net = nn.Sequential(hidden, nn.GELU(), nn.Dropout(dropout), output)
+        nn.init.normal_(output.weight, std=0.02)
+        nn.init.zeros_(output.bias)
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         return self.net(h.float()).squeeze(-1)
@@ -36,8 +33,7 @@ class PointerHead(nn.Module):
 
     def __init__(self, hidden_size: int, width: int, dropout: float = 0.0) -> None:
         super().__init__()
-        self.q = nn.Linear(hidden_size, width)
-        self.k = nn.Linear(hidden_size, width)
+        self.q, self.k = nn.Linear(hidden_size, width), nn.Linear(hidden_size, width)
         self.dropout = nn.Dropout(dropout)
         self.scale = 1.0 / math.sqrt(width)
 
@@ -47,11 +43,21 @@ class PointerHead(nn.Module):
         return (query * keys).sum(dim=-1) * self.scale
 
 
+def _plain_linear(head, device):
+    """仅对同设备、无定制逻辑的线性头直接读取权重。Select unmodified local linear weights."""
+    if type(head) is not nn.Linear or head.bias is not None:
+        return False
+    if head._forward_hooks or head._forward_pre_hooks or "forward" in vars(head):
+        return False
+    w = head.weight
+    local = w.device == device and w.is_floating_point() and w.is_contiguous()
+    return local and not hasattr(head, "_hf_hook")
+
+
 class DecisionModel(nn.Module):
     def __init__(self, backbone: nn.Module, readout: ReadoutConfig, hidden_size: int) -> None:
         super().__init__()
-        self.backbone = backbone
-        self.readout = readout
+        self.backbone, self.readout = backbone, readout
         self.head: ScalarHead | PointerHead | None = None
         if readout.kind != "answer_token":
             head = PointerHead if readout.kind == "pointer" else ScalarHead
@@ -75,27 +81,16 @@ class DecisionModel(nn.Module):
         position and at the code, which predict the code and the end-of-sequence token.
         """
         h = self.hidden(batch["input_ids"], batch["attention_mask"], batch["position_ids"])
-        if self.readout.kind == "answer_token":
+        kind = self.readout.kind
+        if kind == "answer_token":
             head = self.backbone.get_output_embeddings()
             if "answer_ids" in batch:
                 return head(h[:, -2:]).float()  # [B, 2, V]
             codes = batch["codes"]
             # 标准线性头仅投影候选行，保留训练、量化及定制头的原始计算。
             # Project selected rows only for plain linear inference without adapters or hooks.
-            if (
-                not torch.is_grad_enabled()
-                and not self.training
-                and type(head) is nn.Linear
-                and head.bias is None
-                and not head._forward_hooks
-                and not head._forward_pre_hooks
-                and head.weight.device == h.device
-                and head.weight.is_floating_point()
-                and head.weight.is_contiguous()
-                and not hasattr(head, "_hf_hook")
-                and "forward" not in vars(head)
-                and codes.numel() <= 1024
-            ):
+            inference = not (torch.is_grad_enabled() or self.training)
+            if inference and _plain_linear(head, h.device) and codes.numel() <= 1024:
                 weights = head.weight.index_select(0, codes.flatten()).view(*codes.shape, -1)
                 z = torch.bmm(weights, h[:, -1, :, None]).squeeze(-1).float()
             else:
@@ -105,11 +100,11 @@ class DecisionModel(nn.Module):
             return z[:, : batch["mask"].size(1)]
         if self.readout.layout == "pairs" and "pair_row" in batch:
             s = self.head(h[:, -1])  # [R]
+            # 手工组批也可传列表索引。Accept list indices from custom collators as well.
             scores = s.new_zeros(batch["mask"].shape)
             scores[batch["pair_row"], batch["pair_col"]] = s
             return scores
-        idx = batch["positions"].unsqueeze(-1).expand(-1, -1, h.size(-1))  # [B, K, d]
+        # 只沿隐层宽度展开索引。Expand across hidden features, never across samples.
+        idx = batch["positions"].unsqueeze(-1).expand(-1, -1, h.size(-1))
         candidates = h.gather(1, idx)
-        if self.readout.kind == "pointer":
-            return self.head(h[:, -1], candidates)
-        return self.head(candidates)  # [B, K]
+        return self.head(h[:, -1], candidates) if kind == "pointer" else self.head(candidates)

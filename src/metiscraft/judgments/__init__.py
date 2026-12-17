@@ -24,29 +24,24 @@ def target_vector(record: Record, ordinal_sigma: float | None = None) -> list[fl
     sup = record.supervision
     if sup is None:
         raise ValueError(f"{record.id} has no supervision")
-    q = record.question
     if sup.soft is not None:
         return list(sup.soft)
     if record.hard_label_status() is not True:
         raise ValueError(f"{record.id} has no known hard label or soft target")
-    if q.type == "noul":
-        return [1.0 if sup.labels else 0.0]
-    choices = choices_of(record)
-    vec = [0.0] * len(choices)
-    if q.type == "multi_label":
-        positives = set(sup.labels or [])
-        return [1.0 if c.id in positives else 0.0 for c in choices]
-    if q.type == "choice":
-        target_id = NULL_OPTION.id if sup.labels is None else sup.labels
-        vec[[c.id for c in choices].index(target_id)] = 1.0
-        return vec
-    label = int(sup.labels)
-    if ordinal_sigma:
-        weights = [math.exp(-((i - label) ** 2) / (2 * ordinal_sigma**2)) for i in range(len(vec))]
+    kind, label = record.question.type, sup.labels
+    if kind == "noul":
+        return [float(label)]
+    if kind == "score":
+        levels, label = range(record.target_size()), int(label)
+        if not ordinal_sigma:
+            return [float(i == label) for i in levels]
+        weights = [math.exp(-((i - label) ** 2) / (2 * ordinal_sigma**2)) for i in levels]
         total = sum(weights)
         return [w / total for w in weights]
-    vec[label] = 1.0
-    return vec
+    # 空选项亦按 ID 对齐。Align both single and multiple labels, including null, by ID.
+    label = NULL_OPTION.id if label is None else label
+    positives = set(label) if kind == "multi_label" else {label}
+    return [float(o.id in positives) for o in choices_of(record)]
 
 
 def answer_index(record: Record) -> int:
@@ -55,9 +50,8 @@ def answer_index(record: Record) -> int:
     sup = record.supervision
     if sup is None or sup.soft is not None:
         raise ValueError(f"{record.id}: completion training needs one hard label")
-    if record.question.type == "noul":
-        return 0 if sup.labels else 1
-    return target_vector(record).index(1.0)
+    noul = record.question.type == "noul"
+    return int(not sup.labels) if noul else target_vector(record).index(1.0)
 
 
 def completion_loss(logits: torch.Tensor, answer_ids: torch.Tensor) -> tuple[torch.Tensor, int]:
@@ -81,10 +75,10 @@ def batch_loss(
     pos_weight: torch.Tensor | None = None,
 ) -> tuple[torch.Tensor, int]:
     total = scores.new_zeros(())
-    for kind in sorted(set(kinds)):
-        if kinds.count(kind) == len(kinds):
-            s, m, t = scores, mask, targets
-        else:
+    unique = sorted(set(kinds))
+    for kind in unique:
+        s, m, t = scores, mask, targets
+        if len(unique) > 1:
             idx = torch.tensor([i for i, k in enumerate(kinds) if k == kind], device=scores.device)
             s, m, t = scores[idx], mask[idx], targets[idx]
         if kind in SOFTMAX_TYPES:
@@ -113,12 +107,14 @@ def prior_shift(train_summary: dict[str, Any] | None) -> dict[str, float]:
 
 
 def probabilities(kind: str, scores: list[float], temperature: float = 1.0) -> list[float]:
-    s = torch.tensor(scores, dtype=torch.float64) / temperature
-    if kind == "noul":
-        return [float(torch.sigmoid(s[0]))]
+    # 分数已回到 CPU，直接归一化并避免指数溢出。Normalize CPU lists without large exponents.
+    scaled = [float(s) / temperature for s in (scores[:1] if kind == "noul" else scores)]
     if kind in SOFTMAX_TYPES:
-        return torch.softmax(s, dim=-1).tolist()
-    return torch.sigmoid(s).tolist()
+        peak = max(scaled)
+        weights = [math.exp(s - peak) for s in scaled]
+        scale = 1.0 / sum(weights)
+        return [w * scale for w in weights]
+    return [math.exp(min(s, 0.0)) / (1 + math.exp(-abs(s))) for s in scaled]
 
 
 def decide(kind: str, probs: list[float], choice_ids: list[str]) -> Any:
@@ -127,6 +123,5 @@ def decide(kind: str, probs: list[float], choice_ids: list[str]) -> Any:
     if kind == "multi_label":
         return [cid for cid, p in zip(choice_ids, probs, strict=True) if p >= 0.5]
     best = max(range(len(probs)), key=probs.__getitem__)
-    if kind == "score":
-        return best
-    return None if choice_ids[best] == NULL_OPTION.id else choice_ids[best]
+    value = best if kind == "score" else choice_ids[best]
+    return None if value == NULL_OPTION.id else value

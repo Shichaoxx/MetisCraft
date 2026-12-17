@@ -32,6 +32,13 @@ class Converter:
     name: str = ""
     version: str = "1"
 
+    def __init_subclass__(cls, *, builtin: str | None = None, **kwargs: Any) -> None:
+        # 仅显式命名的内置转换器自动注册。Only named built-ins register automatically.
+        super().__init_subclass__(**kwargs)
+        if builtin is not None:
+            cls.name, cls.version = builtin, "2"
+            register(cls)
+
     def iter_split(self, ctx: ConverterContext, split: str) -> Iterator[dict[str, Any]]:
         # 所有内置转换器共用封存格式。Keep serialization identical across built-in converters.
         for record in self.iter_records(ctx, split):
