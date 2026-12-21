@@ -162,15 +162,18 @@ def test_report_rejects_truncated_output(tmp_path, monkeypatch):
     """模拟替换成功后读到空文件。Simulate truncation despite a successful rename."""
     source, report = tmp_path / "rows.jsonl", tmp_path / "report.json"
     write_jsonl(source, [dict(task_id="t", kind="noul", scores=[1], labels=True)])
-    replace = os.replace
+    # 直接拦截实际调用，兼容 Python 3.10 的路径实现。Patch the Path API across Python versions.
+    replace = Path.replace
 
     def truncate(src, dest):
-        replace(src, dest)
-        report.write_bytes(b"")
+        saved = replace(src, dest)
+        saved.write_bytes(b"")
+        return saved
 
-    monkeypatch.setattr(os, "replace", truncate)
+    monkeypatch.setattr(Path, "replace", truncate)
     with pytest.raises(OSError, match="output size"):
         main(["report", str(source), "--output", str(report)])
+    assert report.read_bytes() == b""
 
 
 def test_data_show_keeps_unicode_and_legacy_numbers(tmp_path, capsys):
