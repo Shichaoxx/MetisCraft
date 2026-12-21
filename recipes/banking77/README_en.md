@@ -25,6 +25,17 @@ metiscraft train recipes/banking77/qwen3-0.6b-base_answer-token.yaml
 metiscraft train recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml
 ```
 
+## 0.2.0 batch inference
+
+On 2026-12-19, both recipes ran for 1,124 training steps each on one RTX 3090. Each used 471 calibration records from `rev-18469841-calib-v2` for temperature fitting. The environment used PyTorch 2.8.0+cu128, Transformers 5.24.1 and PEFT 0.22.0.
+
+| Readout | Test accuracy | Throughput (records/s) | Peak inference memory (MiB) | Median cold load (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Answer token | 92.50% | 36.42 → 48.66 | 1,878 → 1,319 | 18.50 → 23.25 |
+| Candidate scalar (list) | 93.18% | 42.61 → 57.11 | 1,777 → 1,297 | 17.99 → 18.35 |
+
+Arrows compare [`3858671`](https://github.com/Shichaoxx/MetisCraft/commit/3858671ca2253bd7866d405c7b3425690c66ce5d) with the 0.2.0 candidate using identical weights and calibration per readout. The [benchmark](../../scripts/benchmark_inference.py) alternated versions for five rounds each on 3,080 test records, with batches of eight and 64 warmup records. Timing spans input reading through final JSONL output, with cold loads measured separately. Decisions and raw scores matched on every record. The geometric mean of the two median throughput ratios was **1.34×**, below the script’s 1.50× target.
+
 ## Recorded results
 
 The two Qwen runs below used `rev-18469841`. Two of its 473 calibration messages also appear in test. Data preparation now excludes these messages before temperature fitting and records their IDs in `manifests/dedup_report.json`. Train, dev and test files have identical SHA-256 hashes across the two versions.

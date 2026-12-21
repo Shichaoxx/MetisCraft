@@ -1,12 +1,12 @@
 # 兼容范围与支持约定
 
-本页定义 MetisCraft 0.1.0 已验证的运行环境、公开接口和产物加载规则。
+本页定义 MetisCraft 0.2.0 已验证的运行环境、公开接口和产物加载规则。
 
-## 对照源码与发行版 { #source-features }
+## 发行版功能对照 { #source-features }
 
 使用 `metiscraft --version` 核对包版本，源码安装还需核对 `git rev-parse HEAD`。请让训练代码、配置和推理时的加载器使用同一套读出定义。
 
-| 使用场景 | 0.1.0 正式版 | 0.2.0rc1 源码 |
+| 使用场景 | 0.1.0 正式版 | 0.2.0 正式版 |
 |---|---|---|
 | 配置与推理 | `config show`、JSONL 批量预测 | 新增[本地预检](training.md#preflight)、[流式预测](serving.md#streaming)并修正独立候选的输入用量 |
 | 配方与评测 | 配方解析、汇总指标 | 新增 [JSON Schema](metiscraft/index.md#commands)、可调批量及[逐类误判报告](serving.md#report) |
@@ -14,7 +14,7 @@
 | 独立候选与指针 | 支持普通标量 `pairs` | 新增 JevForge 专用提示与 Kev 指针头，适用于文本选择题 |
 | Banking77 | 旧版 `rev-18469841` | `rev-18469841-calib-v2` 移除校准集与测试集间的两条重复消息 |
 
-[成对实验](../../recipes/banking77_jevlike/README.md)使用主线新增的配方和数据脚本。复跑时固定完整源码提交。仅替换 YAML 无法让旧加载器识别新的读出。已有运行可保留原有数据版本，涉及温度的[跨方法对照](../../recipes/banking77/README.md)需标明校准集版本。
+[成对实验](../../recipes/banking77_jevlike/README.md)使用 0.2.0 新增的配方和数据脚本。复跑时固定完整源码提交。仅替换 YAML 无法让旧加载器识别新的读出。已有运行可保留原有数据版本，涉及温度的[跨方法对照](../../recipes/banking77/README.md)需标明校准集版本。
 
 ## 运行环境与依赖范围
 

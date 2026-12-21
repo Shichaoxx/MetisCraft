@@ -1,12 +1,14 @@
 # Changelog
 
-## 0.2.0rc1 — Metis V2 preview, unreleased
+## 0.2.0 — 2026-12-21
 
+- Add JevForge prompts and the Kev pointer readout for text choices. The new Banking77 split excludes two calibration messages duplicated in the test set.
 - Export a recipe schema for editors with `metiscraft config schema`. Use `config check` to verify sealed data and the local base.
 - Stream local imports from staged snapshots. Set `--batch-size` for prediction and evaluation or pass an iterator to `Predictor.iter_records`. Failed writes preserve previous output.
 - Accumulate evaluation metrics across batches. Use `eval --output-dir` to save metrics and predictions together, then run `metiscraft report` for per-class metrics and frequent confusions. Existing `--output` and `metrics.json` consumers remain compatible.
-- Share file verification across datasets and bases. Reuse static options and answer codes, skip unused targets and vocabulary projections, and count non-padding tokens in every request sequence.
-- The Metis homepage opens with a recorded support decision and links to SystemOne, MetisCraft and Cookbook. Jump from a readout to matching recipes or copy commands from the manual. Installation still points to 0.1.0.
+- Share file verification across datasets and bases. Reuse static options and answer codes, skip unused targets and count non-padding tokens in every request sequence.
+- Keep the full vocabulary projection on GPU for consistent BF16 scores. Load CUDA BF16 LoRA adapters in the compute dtype to avoid repeated conversions. On Banking77 with Qwen3-0.6B-Base and one RTX 3090, batch throughput reached 1.34× the `3858671` baseline across two readouts. All decisions and raw scores matched. Cold loading was measured separately and took longer.
+- The Metis homepage opens with a recorded support decision and links to SystemOne, MetisCraft and Cookbook. Jump from a readout to matching recipes or copy commands from the manual.
 
 ## 0.1.0 — 2026-11-25
 

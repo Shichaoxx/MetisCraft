@@ -33,7 +33,7 @@ Python process, pass `device=torch.device("cpu")` after importing `torch`.
 
 ## Stream large batches { #streaming }
 
-**Source only, 0.2.0rc1.** The CLI reads JSONL in bounded batches. Records and request objects can appear in the same file. The CLI finishes pending Records before each request, preserving one result per input object in order.
+Starting in 0.2.0, the CLI reads JSONL in bounded batches. Records and request objects can appear in the same file. The CLI finishes pending Records before each request, preserving one result per input object in order.
 
 ```bash
 CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --output predictions.jsonl
@@ -41,7 +41,7 @@ CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --outpu
 
 With `--output`, results go to a temporary file in the destination directory. The CLI replaces the destination only after the entire input succeeds. Allow space for both files. Without this flag, stdout can contain results from earlier rows when a later row fails.
 
-With this candidate, `predict` and `eval` accept `--batch-size 4` for four questions at a time (default 8). Requests in mixed files remain separate. The limit also applies within each request. Independent candidates expand into multiple sequences per question, so try a smaller batch if memory is tight. Python also accepts a one-pass Record iterator.
+`predict` and `eval` accept `--batch-size 4` for four questions at a time (default 8). Requests in mixed files remain separate. The limit also applies within each request. Independent candidates expand into multiple sequences per question, so try a smaller batch if memory is tight. Python also accepts a one-pass Record iterator.
 
 ```python
 from pathlib import Path
@@ -91,7 +91,7 @@ calibrator was loaded and the `base_verification` state; it does not measure mod
 quality. This service does not provide authentication or a production deployment
 stack.
 
-**Token counts in the 0.2.0rc1 source.** `usage.input_tokens` sums non-padding tokens across all encoded rows of a request. A scalar `pairs` or JevForge question with four independent candidate rows counts all four, including any prefix repeated in each row. A list uses one row per question. The service reads scores directly, so `usage.output_tokens` is zero.
+**Token counts in 0.2.0.** `usage.input_tokens` sums non-padding tokens across all encoded rows of a request. A scalar `pairs` or JevForge question with four independent candidate rows counts all four, including any prefix repeated in each row. A list uses one row per question. The service reads scores directly, so `usage.output_tokens` is zero.
 
 ## Route tasks consistently
 

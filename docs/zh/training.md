@@ -115,7 +115,7 @@ metiscraft train recipe.yaml
 
 ## 训练前检查 { #preflight }
 
-**仅适用于 0.2.0rc1 源码。** 在 CPU 教程中执行完 `prepare.py` 和 `data import` 后运行以下命令。第二条用与 `config show` 相同的点号语法临时覆盖微批量，原始配方保持不变。
+MetisCraft 0.2.0 新增 `config check`。在 CPU 教程中执行完 `prepare.py` 和 `data import` 后运行以下命令。第二条用与 `config show` 相同的点号语法临时覆盖微批量，原始配方保持不变。
 
 ```bash
 metiscraft config check recipe.yaml
@@ -132,7 +132,7 @@ metiscraft config check recipe.yaml train.batch_size=2
 | `full` | 整个参与计算的基座与读出头 | 在内存允许时与 LoRA 做对照，需要另存完整模型 |
 | `frozen` | 仅训练新增的标量头或指针头 | 检查固定表示能否分开目标类别。答案 token 没有新增头，冻结后无可训练参数 |
 
-主线对文本选择题提供两种额外组合。JevForge 使用 `candidate_scalar`、`layout: pairs` 和 `prompt.style: jevforge`。Kev 使用 `pointer`、`layout: list` 和 `prompt.style: kev`，并要求分词器能把五个标记各编码为不同的单 token。[对照版本](compatibility.md#source-features) · [查看三份可运行配置](../../recipes/banking77_jevlike/README.md)
+0.2.0 为文本选择题新增两种组合。JevForge 使用 `candidate_scalar`、`layout: pairs` 和 `prompt.style: jevforge`。Kev 使用 `pointer`、`layout: list` 和 `prompt.style: kev`，并要求分词器能把五个标记各编码为不同的单 token。[对照版本](compatibility.md#source-features) · [查看三份可运行配置](../../recipes/banking77_jevlike/README.md)
 
 单机分布式训练可按下例启动两个进程。先确认两份模型的设备、内存与共享输出位置。每个进程各处理一个微批，主进程负责写入产物、校准和评测报告。
 
@@ -153,7 +153,7 @@ METISCRAFT_DATA_ROOT="$PWD/data" CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 \
 
 查看每类指标的分母。缺少可确认的硬标签时，准确率或 F1 可能是 `null`，此时检查硬标签覆盖率和软目标指标。[校准反例与诊断](../cookbook/best-practices.md)
 
-在候选版源码目录中，可以对比两个运行的同一划分。工具先核对数据清单、题目顺序、候选和监督标签，再按题型、校准方式和分母分别列出指标。差值为候选减基线。未定义的指标保留原因。
+在 v0.2.0 源码目录中，可以对比两个运行的同一划分。工具先核对数据清单、题目顺序、候选和监督标签，再按题型、校准方式和分母分别列出指标。差值为候选减基线。未定义的指标保留原因。
 
 ```bash
 python scripts/compare_runs.py "$BASELINE_RUN" "$CANDIDATE_RUN" --split dev

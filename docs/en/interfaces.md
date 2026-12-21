@@ -40,7 +40,7 @@ result = model.predict_records(rows)[0]
 print(json.dumps({key: result[key] for key in ("id", "decision", "probabilities", "calibration")}))
 ```
 
-The example ID is `example`. Inspect the selected temperature and fallback reason in `calibration`. The tiny random model checks the calling workflow. For your own input, retain the training task's `task_id` and candidate IDs. The pointer readout on main supports text `choice` only. [Version support](compatibility.md#source-features)
+The example ID is `example`. Inspect the selected temperature and fallback reason in `calibration`. The tiny random model checks the calling workflow. For your own input, retain the training task's `task_id` and candidate IDs. The pointer readout in 0.2.0 supports text `choice` only. [Version support](compatibility.md#source-features)
 
 ## Loading and relocation
 

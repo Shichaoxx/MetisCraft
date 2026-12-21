@@ -4,7 +4,7 @@
 
 ## 开发环境
 
-从 `main` 创建功能分支并发起 PR。复现正式版时，检出标签 `v0.1.0`。在独立 Python 环境中执行：
+从 `main` 创建功能分支并发起 PR。复现正式版时，检出标签 `v0.2.0`。在独立 Python 环境中执行：
 
 ```bash
 python -m pip install -e '.[dev,serve,reproduce]'

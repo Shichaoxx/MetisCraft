@@ -1,6 +1,6 @@
 <h1><img src=".github/assets/metiscraft-cover.svg" alt="MetisCraft — the routing model selects security from six queues" width="100%"></h1>
 
-**English** · [简体中文](README_zh.md)　 |　 [PyPI](https://pypi.org/project/metiscraft/) · [Release 0.1.0](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.1.0) · [CI](https://github.com/Shichaoxx/MetisCraft/actions/workflows/ci.yml)
+**English** · [简体中文](README_zh.md)　 |　 [PyPI](https://pypi.org/project/metiscraft/) · [Release 0.2.0](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.2.0) · [CI](https://github.com/Shichaoxx/MetisCraft/actions/workflows/ci.yml)
 
 MetisCraft is a Python toolkit for training models that answer a question from a set of allowed answers. Given a report of a stolen card, one model can choose a support queue and separately estimate whether the case is urgent. A YAML recipe describes how to train, calibrate and evaluate that model. You can load the resulting artifact for batch prediction or serve it over HTTP.
 
@@ -10,16 +10,16 @@ MetisCraft is a Python toolkit for training models that answer a question from a
 | [**MetisCraft manual**](https://shichaoxx.github.io/MetisCraft/en/metiscraft/) | Installation, data formats, training recipes and serving interfaces. |
 | [**Cookbook**](https://shichaoxx.github.io/MetisCraft/en/cookbook/) | Follow a real prediction, train a first model on CPU or adapt the example to your own task. |
 
-**Versions**　PyPI ships 0.1.0. The 0.2.0rc1 source tree adds JevForge prompts and the Kev pointer readout.
+**New in 0.2.0**　MetisCraft supports JevForge prompts and the Kev pointer readout for text choices.
 
-This candidate adds `--batch-size` for `predict` and `eval`, streaming Python inference and a recipe JSON Schema. With a saved evaluation, run `metiscraft report "$RUN/eval/dev.predictions.jsonl"` to inspect per-class metrics and frequent confusions. [Candidate commands and required inputs](docs/en/metiscraft/index.md#commands)
+This release adds `--batch-size` for `predict` and `eval`, streaming Python inference and a recipe JSON Schema. With a saved evaluation, run `metiscraft report "$RUN/eval/dev.predictions.jsonl"` to inspect per-class metrics and frequent confusions. [Commands and required inputs](docs/en/metiscraft/index.md#commands)
 
 ## Train a first model on CPU
 
 Start in a fresh Python 3.10 or 3.11 environment with a suitable PyTorch build. The example creates a tiny random model and synthetic data locally. Run these commands in a POSIX shell.
 
 ```bash
-python -m pip install 'metiscraft[serve]==0.1.0'
+python -m pip install 'metiscraft[serve]==0.2.0'
 metiscraft init my-first-judge
 cd my-first-judge
 python prepare.py

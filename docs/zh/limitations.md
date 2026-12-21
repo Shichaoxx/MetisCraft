@@ -28,7 +28,7 @@ Banking77 的 TF-IDF、冻结 BERT、全参数微调 BERT 与两份历史 Qwen �
 
 [兼容范围](compatibility.md)明确本版本的已验证环境、公开接口、产物格式和通信组所有权。
 
-- 正式版 0.1.0 支持答案 token 和候选标量。0.2.0rc1 源码还支持文本选择题的指针读出。[成对评测](../../recipes/banking77_jevlike/README.md)
+- 正式版 0.1.0 支持答案 token 和候选标量。正式版 0.2.0 新增文本选择题的指针读出。[成对评测](../../recipes/banking77_jevlike/README.md)
 - HTTP 端点支持三种判断，多标签预测通过 Record API 使用。
 - 服务使用 Transformers 和 Predictor，尚未实现 vLLM、SGLang 或 llama.cpp 导出。
 - 暂无受支持的断点续训流程。

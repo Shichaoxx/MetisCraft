@@ -158,3 +158,37 @@ jobs:
           path: dist
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # 复用经测试并已发布到 PyPI 的文件。Reuse the tested files published to PyPI.
+      - uses: actions/download-artifact@v8
+        with:
+          name: distributions
+          path: dist
+      - name: Publish GitHub release and checksums
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          package="metiscraft-$version"
+          files=("$package-py3-none-any.whl" "$package.tar.gz")
+          sha256sum "${files[@]}" > SHA256SUMS
+          # 从源码包提取本版双语说明，不执行包内代码。Read bilingual notes without running package code.
+          for changelog in CHANGELOG.md CHANGELOG_zh.md; do
+            tar -xOzf "$package.tar.gz" "$package/$changelog" |
+              awk -v version="$version" '/^## / {show = ($2 == version)} show'
+          done > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          flags=()
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "MetisCraft $version" --notes-file "$RUNNER_TEMP/notes.md" \
+            "${flags[@]}" "${files[@]}" SHA256SUMS

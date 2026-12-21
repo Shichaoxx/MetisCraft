@@ -25,6 +25,17 @@ metiscraft train recipes/banking77/qwen3-0.6b-base_answer-token.yaml
 metiscraft train recipes/banking77/qwen3-0.6b-base_candidate-scalar.yaml
 ```
 
+## 0.2.0 批量推理
+
+2026-12-19，使用上述两份配方，在单张 RTX 3090 上分别训练 1,124 步，按 `rev-18469841-calib-v2` 的 471 条校准记录拟合温度。运行环境为 PyTorch 2.8.0+cu128、Transformers 5.24.1 和 PEFT 0.22.0。
+
+| 读出 | 测试准确率 | 吞吐（条/秒） | 推理峰值显存（MiB） | 冷加载中位数（秒） |
+| --- | ---: | ---: | ---: | ---: |
+| 答案 token | 92.50% | 36.42 → 48.66 | 1,878 → 1,319 | 18.50 → 23.25 |
+| 候选标量（列表） | 93.18% | 42.61 → 57.11 | 1,777 → 1,297 | 17.99 → 18.35 |
+
+箭头从基线 [`3858671`](https://github.com/Shichaoxx/MetisCraft/commit/3858671ca2253bd7866d405c7b3425690c66ce5d) 指向 0.2.0 候选代码。每条路径复用相同的权重和校准文件。[对照脚本](../../scripts/benchmark_inference.py)在 3,080 条测试记录上交替测量两版各五轮，每批 8 条，预热 64 条。计时从读取输入到写完 JSONL，冷加载单列。逐题决策和原始分数完全相同。两条路径的中位吞吐倍率取几何平均为 **1.34 倍**，低于脚本设定的 1.50 倍目标。
+
 ## 验收结果
 
 下列两次 Qwen 运行均使用历史版本 `rev-18469841`。该版本有 473 条校准消息，其中两条也出现在测试集。新版数据准备会在拟合温度前排除这两条，并在 `manifests/dedup_report.json` 中记录 ID。新旧版 train、dev、test 文件的 SHA-256 逐一相同。

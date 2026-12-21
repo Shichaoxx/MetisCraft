@@ -10,7 +10,7 @@
 
 ## 用手头的文件选命令 { #commands }
 
-下面的命令适用于本轮 **0.2.0rc1 源码**。先在 CPU 教程目录准备输入。如果已有运行目录，把 `RUN` 设为它的路径。切换操作只会更新命令，页面不会执行程序。
+下面的命令适用于 **MetisCraft 0.2.0**。先在 CPU 教程目录准备输入。如果已有运行目录，把 `RUN` 设为它的路径。切换操作只会更新命令，页面不会执行程序。
 
 <div data-commands hidden></div>
 
@@ -27,14 +27,14 @@
 
 按[安装说明](../installation.md)选择环境。运行 `metiscraft --version` 核对安装包。使用源码时还要记录 `git rev-parse HEAD`，因为不同提交可能显示相同的包版本。
 
-- **正式版 0.1.0** 支持答案 token、标量头的列表与独立候选布局。[CPU 教程](../cookbook/first-model.md)用随机微型基座完成两步训练，验证从导入数据到服务调用的流程。
-- **主线源码 0.2.0rc1** 还支持 JevForge 提示与 Kev 指针头。[成对实验](../../../recipes/banking77_jevlike/README.md)依赖配套源码和本地数据准备脚本。复跑时采用同一提交的代码和配方。
+- **0.1.0 和 0.2.0** 均支持答案 token、标量头的列表与独立候选布局。[CPU 教程](../cookbook/first-model.md)用随机微型基座完成两步训练，验证从导入数据到服务调用的流程。
+- **正式版 0.2.0** 新增 JevForge 提示与 Kev 指针头。[成对实验](../../../recipes/banking77_jevlike/README.md)依赖配套源码和本地数据准备脚本。复跑时采用同一提交的代码和配方。
 
 ## 数据、训练与校准
 
 ![一份配方：从封存输入到哈希绑定产物与受控服务](../../visuals/figures/atlas-system-lifecycle.zh.svg)
 
-[浅色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.dark.svg)
+0.1.0 流程图 · [浅色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../../visuals/figures/atlas-system-lifecycle.zh.dark.svg)
 
 | 步骤 | 操作 | 检查点 |
 |---|---|---|
@@ -51,7 +51,7 @@ metiscraft config show recipe.yaml
 metiscraft data show quickstart --version synthetic-v1 --split train -n 2 --data-root ./data
 ```
 
-`config show` 解析配方、覆盖项和路径。在 0.2.0rc1 源码中，可用 [`metiscraft config check recipe.yaml`](../training.md#preflight) 进一步核查本地数据与基座。可用显存需单独确认。正式训练前检查教程遗留的 `train.max_steps`，它会覆盖轮数设置。[选择训练方式](../training.md#finetuning) · [配方字段参考](../../cookbook/recipe-reference.md)
+`config show` 解析配方、覆盖项和路径。在 0.2.0 中，可用 [`metiscraft config check recipe.yaml`](../training.md#preflight) 进一步核查本地数据与基座。可用显存需单独确认。正式训练前检查教程遗留的 `train.max_steps`，它会覆盖轮数设置。[选择训练方式](../training.md#finetuning) · [配方字段参考](../../cookbook/recipe-reference.md)
 
 ## 预测与服务
 

@@ -22,7 +22,7 @@
         ${i === 1 ? "checked" : ""}><span>${name}</span></label>`).join("")}
     </fieldset>
     <div class="command-screen">
-      <div><span>MetisCraft · 0.2.0rc1</span><button type="button">${action}</button></div>
+      <div><span>MetisCraft · 0.2.0</span><button type="button">${action}</button></div>
       <code aria-live="polite"></code>
     </div>
     <label class="command-batch">${copy("每批题数", "Questions per batch")}

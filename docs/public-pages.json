@@ -107,7 +107,7 @@
     "docs/publishing.md",
     "docs/research"
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "language_pairs": {
     "index": {
       "en": "docs/en/index.md",

@@ -144,7 +144,7 @@
 </ul>
 </div>
 
-配方使用本地封存的[预训练基座](../training.md)。主线的 Banking77 配方使用去重后的校准集，成对重训另需[配套源码](../compatibility.md#source-features)。正式版 0.1.0 可从上方 CPU 教程起步。
+配方使用本地封存的[预训练基座](../training.md)。0.2.0 的 Banking77 配方使用去重后的校准集，成对重训另需[配套源码](../compatibility.md#source-features)。
 
 ## 三个值得复查的结果 { #comparisons }
 

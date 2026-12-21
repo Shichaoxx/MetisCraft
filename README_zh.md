@@ -1,6 +1,6 @@
 <h1><img src=".github/assets/metiscraft-cover.svg" alt="MetisCraft · 客服分流模型从六个队列中选中 security" width="100%"></h1>
 
-[English](README.md) · **简体中文**　 |　 [PyPI](https://pypi.org/project/metiscraft/) · [0.1.0 正式版](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.1.0) · [持续集成](https://github.com/Shichaoxx/MetisCraft/actions/workflows/ci.yml)
+[English](README.md) · **简体中文**　 |　 [PyPI](https://pypi.org/project/metiscraft/) · [0.2.0 正式版](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.2.0) · [持续集成](https://github.com/Shichaoxx/MetisCraft/actions/workflows/ci.yml)
 
 MetisCraft 是一个训练判断模型的 Python 工具包。比如，收到一条银行卡被盗的消息，模型可以从六个客服队列中选出接手的团队，也可以单独判断这件事是否紧急。用一份 YAML 配方就能训练、校准和评测这样的模型。训练产物既能用于批量预测，也能通过 HTTP 提供服务。
 
@@ -10,16 +10,16 @@ MetisCraft 是一个训练判断模型的 Python 工具包。比如，收到一�
 | [**MetisCraft 开发手册**](https://shichaoxx.github.io/MetisCraft/zh/metiscraft/) | 安装、数据格式、训练配方和服务接口。 |
 | [**Cookbook 实践**](https://shichaoxx.github.io/MetisCraft/zh/cookbook/) | 读懂一次真实预测，在 CPU 上训练第一个模型，再换成自己的任务。 |
 
-**版本说明**　PyPI 正式版为 0.1.0。本仓库正在验证 0.2.0rc1，JevForge 提示和 Kev 指针读出需要当前源码。
+**0.2.0 新功能**　文本选择题现已支持 JevForge 提示和 Kev 指针读出。
 
-本轮候选版支持 `predict` 和 `eval` 的 `--batch-size`、Python 流式推理及配方 JSON Schema。已有评测记录时，直接运行 `metiscraft report "$RUN/eval/dev.predictions.jsonl"` 查看各类指标与常见误判。[候选版命令与输入文件](docs/zh/metiscraft/index.md#commands)
+本版支持 `predict` 和 `eval` 的 `--batch-size`、Python 流式推理及配方 JSON Schema。已有评测记录时，直接运行 `metiscraft report "$RUN/eval/dev.predictions.jsonl"` 查看各类指标与常见误判。[命令与输入文件](docs/zh/metiscraft/index.md#commands)
 
 ## 在 CPU 上训练第一个模型
 
 准备一个新的 Python 3.10 或 3.11 环境，并安装适合本机的 PyTorch。示例会在本地生成一个随机初始化的微型模型和一份合成数据。在 POSIX shell 中依次运行下面的命令。
 
 ```bash
-python -m pip install 'metiscraft[serve]==0.1.0'
+python -m pip install 'metiscraft[serve]==0.2.0'
 metiscraft init my-first-judge
 cd my-first-judge
 python prepare.py

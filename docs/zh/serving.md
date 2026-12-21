@@ -30,7 +30,7 @@ results = predictor.predict_records(records)
 
 ## 流式处理大文件 { #streaming }
 
-**仅适用于 0.2.0rc1 源码。** CLI 分批读取 JSONL。文件中可以混合 Record 和请求对象，遇到请求时先处理前一批 Record，保证每个输入对象对应一个结果，顺序不变。
+从 0.2.0 起，CLI 分批读取 JSONL。文件中可以混合 Record 和请求对象，遇到请求时先处理前一批 Record，保证每个输入对象对应一个结果，顺序不变。
 
 ```bash
 CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --output predictions.jsonl
@@ -38,7 +38,7 @@ CUDA_VISIBLE_DEVICES='' metiscraft predict "$RUN/artifact" records.jsonl --outpu
 
 指定 `--output` 后，结果先写入目标目录下的临时文件。全部输入处理成功后才替换目标文件，请为新旧文件同时保留空间。默认输出到标准输出时，如果后续输入失败，前面已经输出的结果仍会保留。
 
-本轮源码的 `predict` 和 `eval` 可用 `--batch-size 4` 改成每批 4 道题，默认 8。混合文件里的请求独立处理，批量上限同样约束单个请求内的多道题。独立候选会把每题展开为多条序列，显存不足时可先减小批量。长文件也可以把只消费一次的 Record 迭代器交给 Python。
+`predict` 和 `eval` 可用 `--batch-size 4` 改成每批 4 道题，默认 8。混合文件里的请求独立处理，批量上限同样约束单个请求内的多道题。独立候选会把每题展开为多条序列，显存不足时可先减小批量。长文件也可以把只消费一次的 Record 迭代器交给 Python。
 
 ```python
 from pathlib import Path
@@ -86,7 +86,7 @@ curl -sS http://127.0.0.1:8000/health
 Record 预测。`/health` 报告是否加载了校准器以及 `base_verification` 状态，不评估模型效果。
 这个服务不包含身份认证或完整的生产部署设施。
 
-**0.2.0rc1 源码中的用量统计。** `usage.input_tokens` 汇总整个请求所有编码行的非填充 token。标量 `pairs` 或 JevForge 的四候选问题各自编码成四行，共享前缀在每行都实际出现，因此四次都计入。列表布局每题一行。服务直接读取模型分数，`usage.output_tokens` 为零。
+**0.2.0 的用量统计。** `usage.input_tokens` 汇总整个请求所有编码行的非填充 token。标量 `pairs` 或 JevForge 的四候选问题各自编码成四行，共享前缀在每行都实际出现，因此四次都计入。列表布局每题一行。服务直接读取模型分数，`usage.output_tokens` 为零。
 
 ## 保持任务路由一致
 

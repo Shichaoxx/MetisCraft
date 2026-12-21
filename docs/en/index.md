@@ -62,15 +62,15 @@ Use yes/no, choice, ordered score and multiple labels through Python or batch pr
 With CPU PyTorch installed in a separate environment, export a self-contained tutorial.
 
 ```bash
-python -m pip install 'metiscraft[serve]==0.1.0'
+python -m pip install 'metiscraft[serve]==0.2.0'
 metiscraft init my-first-judge
 ```
 
-[Continue the CPU tutorial](cookbook/first-model.md) · [Source and release differences](metiscraft/index.md) · [Choose a command](metiscraft/index.md#commands)
+[Continue the CPU tutorial](cookbook/first-model.md) · [Compare releases](metiscraft/index.md) · [Choose a command](metiscraft/index.md#commands)
 
 ![One Recipe: Sealed Inputs, Hash-Bound Artifacts and Guarded Serving](../visuals/figures/atlas-system-lifecycle.en.svg)
 
-[Light SVG](../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../visuals/figures/atlas-system-lifecycle.en.dark.svg) · More system &amp; evidence plates: [Worked support decision](cookbook/decision.md) · [Tev1-4B reproduction audit](reproductions/tev1.md#results-against-the-original)
+0.1.0 workflow · [Light SVG](../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../visuals/figures/atlas-system-lifecycle.en.dark.svg) · More system &amp; evidence plates: [Worked support decision](cookbook/decision.md) · [Tev1-4B reproduction audit](reproductions/tev1.md#results-against-the-original)
 
 ## Cookbook tutorials { #choose-your-next-step }
 

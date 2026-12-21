@@ -1,13 +1,13 @@
 # Compatibility and support
 
 This page defines the tested environments, public interfaces and artifact loading rules
-for MetisCraft 0.1.0.
+for MetisCraft 0.2.0.
 
-## Source and release features { #source-features }
+## Features by release { #source-features }
 
 Check the package with `metiscraft --version`. For a source install, also record `git rev-parse HEAD`. Use matching readout definitions in the training code, recipe and inference loader.
 
-| Use case | Release 0.1.0 | Source 0.2.0rc1 |
+| Use case | Release 0.1.0 | Release 0.2.0 |
 |---|---|---|
 | Configuration and prediction | `config show`, JSONL batch prediction | Adds [preflight checks](training.md#preflight), [streaming prediction](serving.md#streaming) and corrects independent candidate token counts |
 | Recipes and evaluation | Resolved recipes and aggregate metrics | Adds [JSON Schema](metiscraft/index.md#commands), adjustable batch size and [per-class reports](serving.md#report) |
@@ -49,17 +49,17 @@ environment. Installing MetisCraft does not download weights or datasets.
 
 ## Public interfaces
 
-| Interface | 0.1.0 contract |
+| Interface | 0.2.0 contract |
 |---|---|
 | CLI | `metiscraft --help` and each command's help define the available options. Recipes use the validated schema; unknown fields fail validation. |
 | Python | `Record`, recipe loading, `run_recipe`, `evaluate_artifact` and `Predictor.load` are the documented entry points. Internal helper functions are not an extension API. |
 | Record / JSONL | `noul`, `choice`, `score` and `multi_label` are supported subject to the artifact's readout. Preserve task and candidate IDs. |
 | `/v1/systemone` | `noul`, `choice` and `score` use the documented request and response fields. Multi-label prediction uses Record / JSONL. |
 
-In 0.1.0, HTTP `confidence` is the maximum option/level probability;
+In both releases, HTTP `confidence` is the maximum option/level probability;
 it is not TypeSafe's normalized confidence statistic. Record `score` decisions
 use the modal level index, while HTTP `score` returns the expected zero-based
-level index. These semantics are retained in this update. See
+level index. See
 [interfaces](interfaces.md) and [output semantics](tensor-analysis/training-calibration.md#probability-score-and-confidence).
 
 ## Artifact and calibration compatibility

@@ -10,7 +10,7 @@ MetisCraft 的配方指定模型如何把一条 Record 变成候选分数。下�
 
 1. **Record 与配方契约。** `Record` 分开保存输入、答案定义、监督、任务 ID 与来源；配方选择基座、微调方式、读出、目标和划分用途。HTTP 请求也转换到同一个 Record 契约。
 2. **提示构造与组批。** `PromptBuilder` 定义哪些输入 token 表示候选；`Collator` 进行序列填充，构造 token ID、padding mask、答案码或候选位置索引。答案 token 和 scalar-list 每问题使用一条序列，scalar-pairs 每候选使用一条序列。
-3. **DecisionModel。** 可替换的预训练 decoder 返回隐状态。每份配方选择一条路径。答案 token 在词表投影后取答案码分数。scalar-list 收集各候选位置的表示，送入共享 MLP。scalar-pairs 逐行打分，再按问题和候选位置填回。[主线的 Kev 指针头](../compatibility.md#source-features)分别投影题末决策向量与各候选末位向量，再做缩放点积。
+3. **DecisionModel。** 可替换的预训练 decoder 返回隐状态。每份配方选择一条路径。答案 token 在词表投影后取答案码分数。scalar-list 收集各候选位置的表示，送入共享 MLP。scalar-pairs 逐行打分，再按问题和候选位置填回。[0.2.0 的 Kev 指针头](../compatibility.md#source-features)分别投影题末决策向量与各候选末位向量，再做缩放点积。
 4. **类型化分数与概率。** 候选 mask 标识有效列；判断类型决定分类 softmax 或逐事件 sigmoid。先验修正、任务／类型温度选择由评测和预测路径共用。
 
 令 \(N\) 为编码序列数、\(B\) 为问题数、\(R=\sum_bK_b\)，公共接口为

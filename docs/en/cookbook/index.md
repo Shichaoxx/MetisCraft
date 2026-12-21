@@ -144,7 +144,7 @@ Start with the question you want to ask. Open an experiment for its data, traini
 </ul>
 </div>
 
-Recipes require a [sealed local base](../training.md). The main branch uses a deduplicated calibration split for Banking77. Paired retraining also requires the [matching source](../compatibility.md#source-features). For release 0.1.0, start with the CPU tutorial above.
+Recipes require a [sealed local base](../training.md). Version 0.2.0 uses a deduplicated calibration split for Banking77. Paired retraining also requires the [matching source](../compatibility.md#source-features).
 
 ## Three comparisons to inspect { #comparisons }
 

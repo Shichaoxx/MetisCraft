@@ -4,7 +4,7 @@ A decision model answers a typed question (yes/no, choice, graded score,
 multi-label) in one forward pass and returns calibrated probabilities.
 """
 
-__version__ = "0.2.0rc1"
+__version__ = "0.2.0"
 # 仅用于推理与评测。Default for inference and evaluation only.
 DEFAULT_BATCH_SIZE = 8
 

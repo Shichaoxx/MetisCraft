@@ -1,6 +1,6 @@
 # 安装
 
-本页安装的是 **0.1.0 正式版**。如需验证 0.2.0rc1 的指针读出与配方预检查，请在对应源码目录使用下方开发安装命令，记录提交号。
+本页安装 **0.2.0 正式版**，包含指针读出与配方预检查功能。
 
 MetisCraft 要求 Python **3.10 或更高版本**。建议从 Python 3.11 的独立虚拟环境开始。
 下列命令使用 POSIX shell。快速上手只需要 CPU 版 PyTorch；真实模型训练需要与所选模型
@@ -11,20 +11,20 @@ MetisCraft 要求 Python **3.10 或更高版本**。建议从 Python 3.11 的独
 在新的虚拟环境中安装固定版本和 HTTP 快速上手所需的依赖。
 
 ```bash
-python -m pip install 'metiscraft[serve]==0.1.0'
+python -m pip install 'metiscraft[serve]==0.2.0'
 ```
 
 ## 从正式版 wheel 安装
 
-`0.1.0` 已在 [GitHub 发布](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.1.0)，发行包通过 GitHub 附件提供。
+`0.2.0` 已在 [GitHub 发布](https://github.com/Shichaoxx/MetisCraft/releases/tag/v0.2.0)，发行包通过 GitHub 附件提供。
 
-[下载 wheel](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.1.0/metiscraft-0.1.0-py3-none-any.whl) · [下载源码发行包](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.1.0/metiscraft-0.1.0.tar.gz) · [SHA256SUMS](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.1.0/SHA256SUMS)
+[下载 wheel](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.2.0/metiscraft-0.2.0-py3-none-any.whl) · [下载源码发行包](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.2.0/metiscraft-0.2.0.tar.gz) · [SHA256SUMS](https://github.com/Shichaoxx/MetisCraft/releases/download/v0.2.0/SHA256SUMS)
 
 在独立 Python 环境中安装适用的 PyTorch，然后在下载目录运行以下命令。`serve` 扩展提供 HTTP 服务依赖。
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-python -m pip install './metiscraft-0.1.0-py3-none-any.whl[serve]'
+python -m pip install './metiscraft-0.2.0-py3-none-any.whl[serve]'
 metiscraft --version
 ```
 
@@ -35,17 +35,17 @@ metiscraft --version
 
 <figure class="metis-reading-avatar"><a data-metis-full href="../visuals/figures/metis-guide-chibi.png" target="_blank" rel="noopener" aria-label="在新标签页查看小墨插图"><img data-metis-portrait loading="lazy" decoding="async" src="../visuals/figures/metis-guide-chibi.webp" alt="小墨戴花羽贝雷帽，低头读星图书" width="120" height="120"></a></figure>
 
-<div class="metis-reading-copy"><p>在刚才安装软件的终端运行 <code>metiscraft --version</code>。按本页命令安装时，预期输出是 <code>metiscraft 0.1.0</code>。如果版本不同，运行 <code>python -m pip show metiscraft</code>，核对 <code>Version</code> 和 <code>Location</code> 是否对应当前虚拟环境。</p></div>
+<div class="metis-reading-copy"><p>在刚才安装软件的终端运行 <code>metiscraft --version</code>。按本页命令安装时，预期输出是 <code>metiscraft 0.2.0</code>。如果版本不同，运行 <code>python -m pip show metiscraft</code>，核对 <code>Version</code> 和 <code>Location</code> 是否对应当前虚拟环境。</p></div>
 </aside>
 
 </details>
 
 ## 从源码安装
 
-从固定的 `v0.1.0` 标签获取与本次发行对应的源码。
+从固定的 `v0.2.0` 标签获取与本次发行对应的源码。
 
 ```bash
-git clone --branch v0.1.0 --depth 1 https://github.com/Shichaoxx/MetisCraft.git
+git clone --branch v0.2.0 --depth 1 https://github.com/Shichaoxx/MetisCraft.git
 cd MetisCraft
 python3.11 -m venv .venv
 . .venv/bin/activate

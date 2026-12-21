@@ -40,7 +40,7 @@ result = model.predict_records(rows)[0]
 print(json.dumps({key: result[key] for key in ("id", "decision", "probabilities", "calibration")}))
 ```
 
-示例 ID 为 `example`。检查 `calibration` 中选用的温度和回退原因。随机微型模型的预测仅用于验证调用流程。替换成自己的输入时，保留训练任务使用的 `task_id` 与候选 ID。主线的指针读出仅支持文本 `choice`。[支持范围](compatibility.md#source-features)
+示例 ID 为 `example`。检查 `calibration` 中选用的温度和回退原因。随机微型模型的预测仅用于验证调用流程。替换成自己的输入时，保留训练任务使用的 `task_id` 与候选 ID。0.2.0 的指针读出仅支持文本 `choice`。[支持范围](compatibility.md#source-features)
 
 ## 加载与迁移
 

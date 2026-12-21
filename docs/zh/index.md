@@ -63,15 +63,15 @@ Python 和批量预测支持是非、选择、等级和多标签判断。HTTP `/
 在已安装 CPU 版 PyTorch 的独立环境中，导出可离线运行的教程。
 
 ```bash
-python -m pip install 'metiscraft[serve]==0.1.0'
+python -m pip install 'metiscraft[serve]==0.2.0'
 metiscraft init my-first-judge
 ```
 
-[继续运行 CPU 教程](cookbook/first-model.md) · [主线源码与正式版差异](metiscraft/index.md) · [按文件选择命令](metiscraft/index.md#commands)
+[继续运行 CPU 教程](cookbook/first-model.md) · [版本功能对照](metiscraft/index.md) · [按文件选择命令](metiscraft/index.md#commands)
 
 ![一份配方：从封存输入到哈希绑定产物与受控服务](../visuals/figures/atlas-system-lifecycle.zh.svg)
 
-[浅色 SVG](../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../visuals/figures/atlas-system-lifecycle.zh.dark.svg) · 更多非张量图谱：[客服分流案例与基线审计](cookbook/decision.md) · [Tev1-4B 复现实证审计](../reproductions/tev1.md#结果与原版对照)
+0.1.0 流程图 · [浅色 SVG](../visuals/figures/atlas-system-lifecycle.zh.svg) · [深色 SVG](../visuals/figures/atlas-system-lifecycle.zh.dark.svg) · 更多非张量图谱：[客服分流案例与基线审计](cookbook/decision.md) · [Tev1-4B 复现实证审计](../reproductions/tev1.md#结果与原版对照)
 
 ## Cookbook 教程 { #从这里开始 }
 

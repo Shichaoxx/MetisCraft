@@ -10,7 +10,7 @@ One support message can raise two questions. Which queue should handle it (`choi
 
 ## Choose a command by input { #commands }
 
-These commands use the **0.2.0rc1 source**. Prepare the inputs in the CPU tutorial directory. If you already have a run, set `RUN` to its path. Changing an option previews a command without executing it.
+These commands use **MetisCraft 0.2.0**. Prepare the inputs in the CPU tutorial directory. If you already have a run, set `RUN` to its path. Changing an option previews a command without executing it.
 
 <div data-commands hidden></div>
 
@@ -27,14 +27,14 @@ For editor completions, run `metiscraft config schema > recipe.schema.json` and 
 
 Choose an environment in the [installation guide](../installation.md). Check the package with `metiscraft --version`. For a source checkout, also record `git rev-parse HEAD` since different commits can share a package version.
 
-- **Release 0.1.0** supports answer tokens and scalar heads with list or independent candidate layouts. The [CPU tutorial](../cookbook/first-model.md) runs two training steps on a tiny random base to verify the workflow from data import to HTTP.
-- **The main branch (0.2.0rc1)** also supports JevForge prompts and the Kev pointer head. The [paired experiment](../../../recipes/banking77_jevlike/README_en.md) relies on the matching source and local data preparation scripts. Use code and recipes from the same commit.
+- **Releases 0.1.0 and 0.2.0** support answer tokens and scalar heads with list or independent candidate layouts. The [CPU tutorial](../cookbook/first-model.md) runs two training steps on a tiny random base to verify the workflow from data import to HTTP.
+- **Release 0.2.0** adds JevForge prompts and the Kev pointer head. The [paired experiment](../../../recipes/banking77_jevlike/README_en.md) relies on the matching source and local data preparation scripts. Use code and recipes from the same commit.
 
 ## Data, training and calibration
 
 ![One recipe from sealed inputs to a verified artifact and service](../../visuals/figures/atlas-system-lifecycle.en.svg)
 
-[Light SVG](../../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../../visuals/figures/atlas-system-lifecycle.en.dark.svg)
+0.1.0 workflow · [Light SVG](../../visuals/figures/atlas-system-lifecycle.en.svg) · [Dark SVG](../../visuals/figures/atlas-system-lifecycle.en.dark.svg)
 
 | Step | Action | Check |
 |---|---|---|
@@ -51,7 +51,7 @@ metiscraft config show recipe.yaml
 metiscraft data show quickstart --version synthetic-v1 --split train -n 2 --data-root ./data
 ```
 
-`config show` resolves the recipe, overrides and paths. In the 0.2.0rc1 source, [`metiscraft config check recipe.yaml`](../training.md#preflight) also verifies the local data and base. Check available memory separately. Before a full run, check whether the tutorial's `train.max_steps` is still overriding the epoch budget. [Choose a tuning method](../training.md#finetuning) · [Recipe fields](../recipe-reference.md)
+`config show` resolves the recipe, overrides and paths. In 0.2.0, [`metiscraft config check recipe.yaml`](../training.md#preflight) also verifies the local data and base. Check available memory separately. Before a full run, check whether the tutorial's `train.max_steps` is still overriding the epoch budget. [Choose a tuning method](../training.md#finetuning) · [Recipe fields](../recipe-reference.md)
 
 ## Prediction and serving
 

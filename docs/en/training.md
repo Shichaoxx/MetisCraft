@@ -131,7 +131,7 @@ Epochs count complete micro-batches, including a rounded-up fractional epoch. Th
 
 ## Preflight checks { #preflight }
 
-**Source only, 0.2.0rc1.** In the CPU tutorial workspace, run these commands after `prepare.py` and `data import`. The second uses the same dotted overrides as `config show` to change the microbatch size for this check without editing the recipe.
+MetisCraft 0.2.0 adds `config check`. In the CPU tutorial workspace, run these commands after `prepare.py` and `data import`. The second uses the same dotted overrides as `config show` to change the microbatch size for this check without editing the recipe.
 
 ```bash
 metiscraft config check recipe.yaml
@@ -148,7 +148,7 @@ The command checks dataset hashes, split roles and input overlap, verifies the b
 | `full` | All active base and head parameters | Compare against LoRA when memory permits. Save the full model |
 | `frozen` | Only the added scalar or pointer head | Test how well fixed representations separate classes. Freezing an answer-token model leaves no trainable parameters |
 
-Main adds two combinations for text choice. JevForge uses `candidate_scalar`, `layout: pairs` and `prompt.style: jevforge`. Kev uses `pointer`, `layout: list` and `prompt.style: kev` with five distinct single-token markers in the tokenizer. [Version support](compatibility.md#source-features) · [Three working recipes](../../recipes/banking77_jevlike/README_en.md)
+Release 0.2.0 adds two combinations for text choice. JevForge uses `candidate_scalar`, `layout: pairs` and `prompt.style: jevforge`. Kev uses `pointer`, `layout: list` and `prompt.style: kev` with five distinct single-token markers in the tokenizer. [Version support](compatibility.md#source-features) · [Three working recipes](../../recipes/banking77_jevlike/README_en.md)
 
 For two processes on one host, check device availability, memory for both copies of the model and shared output paths first. Each process handles its own microbatch. The main process writes the artifact, calibration and evaluation report.
 
@@ -169,7 +169,7 @@ METISCRAFT_DATA_ROOT="$PWD/data" CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 \
 
 Check each metric's denominator. Accuracy or F1 can be `null` if there are no confirmed hard labels. Inspect hard-label coverage and soft-target metrics in that case. [Calibration examples and diagnostics](best-practices.md)
 
-From the candidate source checkout, compare the same split in two runs. The tool checks
+From the v0.2.0 source checkout, compare the same split in two runs. The tool checks
 dataset manifests, question order, candidates and supervision before reporting metrics by
 judgment, calibration method and denominator. Deltas are candidate minus baseline.
 Undefined metrics retain their reasons.

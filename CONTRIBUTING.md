@@ -6,7 +6,7 @@ judgment semantics or artifact formats before implementing them.
 ## Development setup
 
 Create a feature branch from `main` for your pull request. To reproduce the
-release, check out the `v0.1.0` tag. In an isolated Python environment:
+release, check out the `v0.2.0` tag. In an isolated Python environment:
 
 ```bash
 python -m pip install -e '.[dev,serve,reproduce]'
