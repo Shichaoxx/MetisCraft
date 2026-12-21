@@ -121,6 +121,46 @@ def test_explicit_legacy_load_remains_visibly_unverified(tmp_path, sealed_base, 
     assert predictor.meta["base_verification"] == "legacy_unverified"
 
 
+@pytest.mark.parametrize(
+    "device,dtype,promote",
+    [
+        ("cuda:0", "bf16", False),
+        ("cpu", "bf16", True),
+        ("cuda", "fp16", True),
+        ("cpu", "fp32", True),
+    ],
+)
+def test_adapter_promotion_only_skipped_for_cuda_bf16(
+    tmp_path, sealed_base, monkeypatch, device, dtype, promote
+):
+    artifact = seal_artifact(tmp_path, sealed_base, identity=capture_identity(sealed_base))
+    (artifact / "adapter").mkdir()
+    path = artifact / "artifact.json"
+    meta = json.loads(path.read_text())
+    meta["model"]["dtype"] = dtype
+    meta["finetune"]["kind"] = "lora"
+    path.write_text(json.dumps(meta))
+    write_sha256sums(artifact)
+
+    # 在创建 CUDA 张量前拦截适配器加载。Intercept loading before allocating CUDA tensors.
+    class AdapterReached(Exception):
+        pass
+
+    def load_adapter(model, directory, *, autocast_adapter_dtype):
+        assert directory == artifact / "adapter"
+        assert autocast_adapter_dtype is promote
+        raise AdapterReached
+
+    monkeypatch.setattr("metiscraft.serve.predictor.load_tokenizer", lambda _: None)
+    monkeypatch.setattr(
+        "transformers.AutoModelForCausalLM.from_pretrained",
+        lambda *args, **kwargs: SimpleNamespace(config=SimpleNamespace()),
+    )
+    monkeypatch.setattr("peft.PeftModel.from_pretrained", load_adapter)
+    with pytest.raises(AdapterReached):
+        Predictor.load(artifact, device=torch.device(device))
+
+
 @pytest.mark.parametrize("version", ["1", "2"])
 def test_present_but_malformed_identity_never_downgrades_to_legacy(
     tmp_path, sealed_base, forbid_model_loading, version

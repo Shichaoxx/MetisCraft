@@ -45,6 +45,10 @@ class PointerHead(nn.Module):
 
 def _plain_linear(head, device):
     """仅对同设备、无定制逻辑的线性头直接读取权重。Select unmodified local linear weights."""
+    # GPU 的批量点积与完整投影可能舍入到不同的 BF16 分数。
+    # GPU batched dot products can round differently from the full BF16 projection.
+    if device.type != "cpu":
+        return False
     if type(head) is not nn.Linear or head.bias is not None:
         return False
     if head._forward_hooks or head._forward_pre_hooks or "forward" in vars(head):

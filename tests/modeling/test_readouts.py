@@ -236,6 +236,20 @@ def test_candidate_projection_matches_full_vocab_and_respects_hooks():
     torch.testing.assert_close(fast, full, rtol=1e-5, atol=1e-5)
 
 
+def test_non_cpu_projection_keeps_full_head(monkeypatch):
+    # 用 meta 设备在 CPU CI 中检查分支。Exercise the non-CPU path in CPU-only CI.
+    model, tok = tiny_decision_model("qwen3", ANSWER)
+    model.to("meta").eval()
+    head = model.backbone.get_output_embeddings()
+    batch = Collator(tok, model.readout, 256)([choice_row(0), choice_row(1)])
+    batch["codes"] = batch["codes"].to("meta")
+    hidden = torch.empty(2, 1, head.in_features, device="meta")
+    monkeypatch.setattr(model, "hidden", lambda *_: hidden)
+    monkeypatch.setattr(torch, "bmm", lambda *_: pytest.fail("unexpected batched projection"))
+    with torch.no_grad():
+        assert model(batch).shape == batch["codes"].shape
+
+
 def test_bf16_biased_head_preserves_fused_rounding(monkeypatch):
     # 分开做乘法和偏置加法会让两个候选并列。Separate BF16 multiply and add would tie.
     model, _ = tiny_decision_model("qwen3", ANSWER)

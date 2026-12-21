@@ -102,15 +102,20 @@ class Predictor:
         # 一次前向直接决策，无需生成时的 KV 缓存。Single-pass inference needs no generation cache.
         if hasattr(backbone.config, "use_cache"):
             backbone.config.use_cache = False
+        device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         if not full and adapter.is_dir():
             from peft import PeftModel
 
-            backbone = PeftModel.from_pretrained(backbone, adapter)
+            # CUDA BF16 推理中保留适配器的计算精度，避免每层激活先转 FP32 又转回。
+            # Keep adapters in the CUDA BF16 compute dtype to avoid per-layer FP32 round trips.
+            bf16_cuda = dtype == torch.bfloat16 and torch.device(device).type == "cuda"
+            backbone = PeftModel.from_pretrained(
+                backbone, adapter, autocast_adapter_dtype=not bf16_cuda
+            )
         readout = ReadoutConfig(**meta["readout"])
         model = DecisionModel(backbone, readout, backbone.config.hidden_size)
         if model.head is not None:
             model.head.load_state_dict(load_file(str(artifact / "head.safetensors")))
-        device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model.to(device).eval()
         if calibration_dir is None and (sibling := artifact.parent / "calibration").is_dir():
             calibration_dir = sibling
